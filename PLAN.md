@@ -275,8 +275,8 @@ Use fake repositories and deterministic coroutine test dispatchers. CI must not 
 ## 12. Delivery roadmap and acceptance gates
 
 ### Phase 0 — Bootstrap and feasibility
-- [ ] Create repository, Gradle modules, version catalog, convention plugins and CI skeleton.
-- [ ] Record ADRs for stack, license, minSdk, ABIs, TDLib build and credentials.
+- [x] Create repository, Gradle modules, version catalog, convention plugins and CI skeleton.
+- [x] Record ADRs for stack, license, minSdk, ABIs, TDLib build and credentials.
 - [ ] Build and launch TV shell on emulator and physical target.
 - [ ] Build TDLib and prove native initialization on target ABI.
 - [ ] Verify Telegram terms, credential strategy and dependency licenses.
