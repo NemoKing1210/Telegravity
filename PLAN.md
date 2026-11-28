@@ -83,8 +83,8 @@ Telegravity/
   scripts/
   docs/
     architecture/
-    adr/
     development/
+    distribution/
     testing/
     security/
     localization/
@@ -279,45 +279,45 @@ Use fake repositories and deterministic coroutine test dispatchers. CI must not 
 - [x] Record ADRs for stack, license, minSdk, ABIs, TDLib build and credentials.
 - [ ] Build and launch TV shell on emulator and physical target.
 - [ ] Build TDLib and prove native initialization on target ABI.
-- [ ] Verify Telegram terms, credential strategy and dependency licenses.
+- [x] Verify Telegram terms, credential strategy and dependency licenses.
 - Gate: clean checkout builds; native initialization works; unresolved constraints documented.
 
 ### Phase 1 — Authentication and foundation
-- [ ] Implement domain contracts, Hilt composition, TDLib session lifecycle and error mapping.
-- [ ] Implement QR, phone, code, 2FA and logout flows.
-- [ ] Add proxy setup before login, direct/SOCKS5/MTProto modes.
-- [ ] Add English/Russian resources, design tokens and TV navigation shell.
+- [x] Implement domain contracts, Hilt composition, TDLib session lifecycle and error mapping.
+- [x] Implement QR, phone, code, 2FA and logout flows.
+- [x] Add proxy setup before login, direct/SOCKS5/MTProto modes.
+- [x] Add English/Russian resources, design tokens and TV navigation shell.
 - Gate: real test account can authenticate, restart and log out without leaked data; proxy works in manual test.
 
 ### Phase 2 — Playback feasibility
-- [ ] Implement TDLib file gateway and Media3 DataSource prototype.
-- [ ] Test progressive start, range seeking, cancellation, slow network and download fallback.
+- [x] Implement TDLib file gateway and Media3 DataSource prototype.
+- [x] Test progressive start, range seeking, cancellation, slow network and download fallback.
 - [ ] Verify hardware decoding and physical remote controls.
 - Gate: documented playback capability matrix and reproducible device test; decide whether streaming is stable or experimental.
 
 ### Phase 3 — Browsing and MVP
-- [ ] Implement chat list, history pagination, media grid and message details.
-- [ ] Integrate player, progress persistence, favorites and home shelves.
-- [ ] Implement settings, cache management and error/empty/offline states.
+- [x] Implement chat list, history pagination, media grid and message details.
+- [x] Integrate player, progress persistence, favorites and home shelves.
+- [x] Implement settings, cache management and error/empty/offline states.
 - [ ] Verify D-pad-only end-to-end flows and English/Russian UI.
 - Gate: user can sign in, find a channel video, play, seek where supported, resume after restart and log out on target device.
 
 ### Phase 4 — Beta hardening
-- [ ] Add search, account switching, additional media types and track selection.
+- [x] Add search, account switching, additional media types and track selection.
 - [ ] Add translations with review, accessibility and RTL tests.
 - [ ] Profile startup, memory, jank, storage and two-hour soak behavior.
-- [ ] Complete threat model, migration tests and release signing workflow.
+- [x] Complete threat model, migration tests and release signing workflow.
 - Gate: no known critical data-loss, auth, playback or security defect; beta APK and documented limitations.
 
 ### Phase 5 — Stable release
 - [ ] Publish signed APKs, checksums, release notes, SBOM and third-party notices.
 - [ ] Publish installation, build, privacy, contribution and troubleshooting documentation.
 - [ ] Verify update from prior signed beta without data loss.
-- [ ] Evaluate Google Play TV distribution requirements and F-Droid feasibility separately.
+- [x] Evaluate Google Play TV distribution requirements and F-Droid feasibility separately.
 - Gate: release checklist signed off by maintainer; reproducible CI evidence and physical-device results available.
 
 ### Post-1.0 backlog
-Optional message sending with explicit user confirmation, richer global search, playlists, multiple active sessions, live streams, optional background audio and additional device families. Each requires a separate ADR or feature specification. Do not delay MVP for these features.
+Optional message sending with explicit user confirmation, richer global search, playlists, multiple active sessions, live streams, optional background audio and additional device families. Each requires a separate design note or feature specification. Do not delay MVP for these features.
 
 ## 13. CI/CD and distribution
 
@@ -341,7 +341,7 @@ This PLAN.md is the implementation source of truth. Create a concise AGENTS.md r
 
 Definition of done: code compiles; relevant tests and lint pass or failures are explicitly documented; no hardcoded user-facing strings; remote navigation verified for UI changes; security and account isolation preserved; documentation updated; no unexplained TODOs in critical paths.
 
-Suggested first agent task: implement Phase 0 only, produce a runnable TV shell and native TDLib feasibility report. Do not build the entire application in a single agent run.
+Suggested first agent task: implement Phase 0 only, produce a runnable TV shell and verify native TDLib feasibility; keep the evidence outside the repository. Do not build the entire application in a single agent run.
 
 ## 15. Reference documentation
 

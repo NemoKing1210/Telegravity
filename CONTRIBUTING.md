@@ -1,12 +1,13 @@
 # Contributing to Telegravity
 
 Thank you for helping build a TV-first Telegram client. Please read `PLAN.md`, `AGENTS.md`
-and the relevant ADRs before starting.
+and the relevant docs in `docs/architecture/` before starting.
 
 ## Workflow
 
 1. Open an issue or comment on an existing one describing the bounded change and its
-   acceptance criteria. Large features need a short design note or ADR first.
+   acceptance criteria. Large features need a short design note or a `PLAN.md` amendment
+   first.
 2. Fork the repository and create a topic branch from `main`.
 3. Keep changes small and reviewable. Do not mix refactors with behavior changes.
 4. Add tests for behavior changes. UI changes must be verified with a D-pad only.
@@ -26,7 +27,7 @@ Use conventional commits:
 feat(player): add seek recovery for range requests
 fix(auth): expire QR codes on schedule
 test(data): cover account isolation in progress queries
-docs(adr): record TDLib credential strategy
+docs(native-tdlib): record TDLib credential strategy
 build: pin Gradle 8.14.3
 ```
 

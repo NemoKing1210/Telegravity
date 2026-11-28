@@ -46,5 +46,5 @@ account limitations, and does not support exporting restricted media.
 - Telegram API credentials are developer-owned and injected through an ignored
   `local.properties` entry or CI secrets. Never commit them.
 - An embedded API hash is not a securely hidden secret; the release strategy and abuse
-  implications are documented in `docs/adr/0005-tdlib-build-and-credentials.md`.
+  implications are documented in `docs/development/getting-started.md` and `PLAN.md`.
 - Revoke and rotate any credential that is accidentally committed, then report it.

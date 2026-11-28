@@ -12,6 +12,21 @@
   `NumberFormat`), not manual string building.
 - User-generated Telegram content is never translated automatically.
 
+## Selecting the language
+
+`AppLanguage` (`core:model`) carries the BCP 47 tag that is applied: `null` follows the system
+locale, `en` and `ru` force the matching resources. The value is persisted in the settings
+DataStore and offered on the welcome screen before sign-in and in Settings.
+
+`GravityLocale` (`app/src/main/java/.../app/locale/`) wraps the Compose tree in a
+`ContextWrapper` that overrides only `getResources()`. Every `stringResource` call re-resolves
+against the chosen locale on recomposition — the activity is not recreated, and anything that
+needs the activity (Hilt's ViewModel factory) still finds it through the wrapper chain.
+Surfaces owned by another process, such as the system keyboard, keep the system locale.
+
+Language names in the selector are autonyms and are marked `translatable="false"`; they live
+only in `values/`, and Android falls back to them from every locale.
+
 ## Adding a language
 
 1. Copy `values/strings.xml` to `values-<qualifier>/strings.xml`.
@@ -19,7 +34,8 @@
 3. Review with a native speaker; machine translation alone is not accepted for a release.
 4. Test: pseudo-locale, RTL mirroring (`values-ar`), plural rules, placeholder parity,
    truncation at 720p with large fonts, and the TV IME for text input.
-5. Add the language to the in-app selector and `CHANGELOG.md`.
+5. Add the tag to `AppLanguage`, the language to the in-app selector and an entry to
+   `CHANGELOG.md`.
 
 ## Initial and next-wave languages
 
@@ -41,11 +57,17 @@
 | Sign in | Войти | Authentication entry |
 | Favorites | Избранное | Saved items |
 | Cache | Кэш | Temporary storage |
+| Language | Язык | Locale selector |
+| System | Системный | Follow the device locale; agrees with «язык» |
 
 Keep the glossary consistent across UI, documentation and store listings.
 
 ## Checking parity
 
-A CI check may compare keys between `values` and `values-<locale>` once more modules use
-resources. Until then, review the diff of every resource change. Do not ship a locale with
-missing or extra placeholders.
+`LocalizationParityTest` (`app/src/test/java/.../app/`) walks every module's
+`src/main/res/values/strings.xml`, and for each string or plural requires a Russian entry with
+the same set of format placeholders. It runs in `testDebugUnitTest`, so a forgotten translation
+fails the normal gate instead of silently falling back at runtime.
+
+It checks keys and placeholders only. Wording, length and grammar still need a human review;
+do not ship a locale on the strength of a green parity test.

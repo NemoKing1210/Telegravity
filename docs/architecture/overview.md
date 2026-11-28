@@ -32,12 +32,23 @@ Rules enforced by review:
   leave this module.
 - `core:data` implements repositories, maps DTOs and coordinates pagination and local
   persistence.
-- `core:media` owns the player factory, playback lifecycle, the Telegram-backed Media3
-  DataSource, track selection and progress events.
+- `core:media` owns the player factory, playback-engine boundary, the Telegram-backed Media3
+  DataSource and download availability. Progress and favorite policy live in the player
+  feature and `core:model` rules.
+- `core:navigation` holds typed route contracts shared by features and `app`.
 - Features are presentation only: immutable state, ViewModels, screens and actions. They do
-  not depend on other features; navigation uses typed contracts in `app`.
+  not depend on other features; navigation uses typed contracts from `core:navigation`.
 - `app` is the only composition root: Hilt bindings, navigation graph, startup and process
   lifecycle.
+
+## Playback boundary
+
+`TdLibDataSource` maps a `tdlib://file/<id>` URI to a TDLib file and reads only the verified
+downloaded prefix; sparse regions are never read. Downloads start at offset 0 and TDLib pages
+sequentially, so a forward seek beyond the prefix blocks until the download catches up,
+bounded by a 120 s timeout. `close()` cancels a pending wait. Eviction during playback
+surfaces as a retryable error and the player offers a download-then-play fallback. Streaming
+remains experimental until verified with real Telegram media on a physical TV.
 
 ## MVI convention
 
@@ -70,7 +81,7 @@ Telegram-related key includes the account ID so accounts cannot leak into each o
 
 `core:telegram` exposes a `TelegramGateway` contract with typed requests and a stream of
 updates. The production implementation uses the official JSON/Java binding from
-`native:tdlib`; tests use a fake gateway. See ADR-0006.
+`native:tdlib`; tests use a fake gateway. See `docs/development/native-tdlib.md`.
 
 ## Phase mapping
 
@@ -79,8 +90,8 @@ updates. The production implementation uses the official JSON/Java binding from
 | 0 | `app`, `core:designsystem`, `feature:*` placeholders, `native:tdlib` |
 | 1 | `core:model`, `core:domain`, `core:telegram`, `core:preferences`, `core:security` |
 | 2 | `core:media`, `core:data` file gateway |
-| 3 | `core:database`, `core:data` repositories, conversation/player features |
+| 3 | `core:database`, `core:navigation`, `core:data` repositories, conversation/player features |
 | 4–5 | search, accounts, additional media, release hardening |
 
 Modules are added only when they have real responsibilities; empty scaffolding is avoided.
-The Phase 0 plan lists the exact modules and gates.
+`PLAN.md` lists the exact modules and gates.

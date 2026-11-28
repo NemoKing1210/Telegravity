@@ -8,16 +8,19 @@ playback, resume support and a local-first privacy model. It talks to Telegram d
 through TDLib. There is no Telegravity account, backend, advertising, analytics or
 intermediary server.
 
-> **Status: Phase 0 scaffold.** The repository currently contains the build system, design
-> tokens, the TV navigation shell, localized placeholders and the pinned TDLib native build
-> pipeline. Authentication, browsing and playback are implemented in later phases. No APK
-> has been released.
+> **Status: Phase 3 complete, Phase 4 in progress.** Authentication, chat browsing,
+> conversation media, in-chat search, playback with track selection, photo viewing, document
+> hand-off and in-app English/Russian language selection are implemented and covered by unit
+> and emulator tests. Physical TV verification, real-account playback, account switching and
+> a signed release are still outstanding. No APK has been released.
 
 ## Not affiliated with Telegram
 
-Telegravity is an independent project. It is not produced by, endorsed by or affiliated
-with Telegram Messenger LLP or Telegram FZ-LLC. "Telegram" is used only to describe
-protocol compatibility.
+Telegravity is an independent, unofficial client built on the official Telegram API. It is
+not produced by, endorsed by or affiliated with Telegram Messenger LLP or Telegram FZ-LLC.
+"Telegram" is used only to describe protocol compatibility. See
+[`docs/legal/telegram-terms-compliance.md`](docs/legal/telegram-terms-compliance.md) for the
+terms review and its open risks.
 
 ## Requirements
 
@@ -39,6 +42,27 @@ gradlew.bat :app:assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Install on a TV
+
+Telegravity targets Android TV 8.0 (API 26) and newer and has no store listing yet, so it is
+sideloaded:
+
+```bash
+# Over the network, with wireless debugging enabled on the TV
+adb connect <tv-ip>:5555
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+# Or with a USB cable / on the emulator
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The app then appears on the TV home screen under the Telegravity banner. On a device without
+developer access, copy the APK with a file manager or `Downloader`-style tool and open it.
+
+A build without the native TDLib library starts and explains that Telegram is unavailable
+instead of crashing, so UI work does not need native artifacts. Real sign-in needs them —
+see [`native/tdlib/README.md`](native/tdlib/README.md).
+
 Checks used by CI:
 
 ```bash
@@ -51,9 +75,13 @@ Checks used by CI:
 - [Architecture overview](docs/architecture/overview.md)
 - [Getting started](docs/development/getting-started.md)
 - [Native TDLib](docs/development/native-tdlib.md)
-- [ADRs](docs/adr/)
+- [Release signing](docs/development/release-signing.md)
 - [Security policy](SECURITY.md) and [privacy](PRIVACY.md)
 - [Localization](docs/localization/README.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Telegram API terms review](docs/legal/telegram-terms-compliance.md)
+- [Distribution requirements](docs/distribution/README.md)
+- [Manual TV checklist](docs/testing/manual-tv-checklist.md)
 
 ## Contributing
 
@@ -64,5 +92,5 @@ credentials, session databases, signing keys or personal media.
 
 Original project code is licensed under the Apache License, Version 2.0. See
 [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-TDLib is distributed under the Boost Software License 1.0. Distribution and branding are
-subject to the verification items recorded in `docs/adr/0003-license-and-distribution.md`.
+TDLib is distributed under the Boost Software License 1.0. Distribution and branding checks
+are recorded in [`docs/distribution/README.md`](docs/distribution/README.md).

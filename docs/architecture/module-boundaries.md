@@ -4,13 +4,14 @@
 
 | Module | May depend on |
 |---|---|
-| `app` | every `feature:*`, `core:data`, `core:media`, `core:designsystem`, `core:telegram` (composition only) |
-| `feature:*` | `core:domain`, `core:model`, `core:designsystem`, typed navigation contracts exposed by `app` |
-| `core:data` | `core:domain`, `core:model`, `core:telegram`, `core:database`, `core:preferences` |
+| `app` | every `feature:*`, `core:data`, `core:media`, `core:navigation`, `core:designsystem`, `core:telegram` (composition only) |
+| `feature:*` | `core:domain`, `core:model`, `core:designsystem`, `core:navigation` route contracts, `core:media` for the player only |
+| `core:data` | `core:domain`, `core:model`, `core:telegram`, `core:database`, `core:preferences`, `core:security` |
 | `core:media` | `core:domain`, `core:model`, `core:telegram` |
-| `core:telegram` | `core:model`, `core:security`, `native:tdlib` |
+| `core:telegram` | `core:model`, `core:domain`, `core:security`, `native:tdlib` |
+| `core:navigation` | nothing project-specific |
 | `core:database` | `core:model` |
-| `core:preferences` | `core:model` |
+| `core:preferences` | `core:model`, `core:security` |
 | `core:domain` | `core:model` |
 | `core:designsystem` | nothing project-specific beyond Compose |
 | `native:tdlib` | nothing project-specific |
