@@ -19,6 +19,7 @@ import io.github.telegravity.core.designsystem.theme.GravityColors
 fun TelegravityShell(
     navController: NavHostController,
     currentDestination: TelegravityDestination,
+    onSignedOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = currentDestination != TelegravityDestination.Home) {
@@ -46,6 +47,7 @@ fun TelegravityShell(
         )
         TelegravityNavHost(
             navController = navController,
+            onSignedOut = onSignedOut,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()

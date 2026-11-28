@@ -1,0 +1,35 @@
+package io.github.telegravity.core.domain
+
+import io.github.telegravity.core.model.AccountId
+import io.github.telegravity.core.model.FileDownload
+import io.github.telegravity.core.model.MediaItem
+import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.PlaybackProgress
+import kotlinx.coroutines.flow.Flow
+
+interface MediaRepository {
+    fun observeDownload(key: MediaKey): Flow<FileDownload>
+
+    suspend fun resolve(key: MediaKey): Outcome<MediaItem>
+    suspend fun startDownload(key: MediaKey): Outcome<Unit>
+    suspend fun cancelDownload(key: MediaKey): Outcome<Unit>
+
+    /** Local path of a fully downloaded file, or null when it is not available yet. */
+    suspend fun localPath(key: MediaKey): String?
+}
+
+interface PlaybackProgressRepository {
+    fun observe(key: MediaKey): Flow<PlaybackProgress?>
+    fun observeRecent(limit: Int): Flow<List<PlaybackProgress>>
+
+    suspend fun save(progress: PlaybackProgress)
+    suspend fun clear(accountId: AccountId)
+}
+
+interface FavoritesRepository {
+    fun observe(accountId: AccountId): Flow<Set<MediaKey>>
+    fun isFavorite(key: MediaKey): Flow<Boolean>
+
+    suspend fun setFavorite(key: MediaKey, favorite: Boolean)
+    suspend fun clear(accountId: AccountId)
+}

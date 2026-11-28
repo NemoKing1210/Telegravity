@@ -3,5 +3,29 @@
     <string name="chats_title">Чаты</string>
     <string name="chats_empty_title">Нет чатов</string>
     <string name="chats_empty_body">Здесь появятся доступные вам каналы, группы и личные чаты.</string>
+    <string name="chats_loading">Загрузка чатов…</string>
+    <string name="chats_loading_more">Загрузка…</string>
+    <string name="chats_load_more">Загрузить ещё</string>
+    <string name="chats_refresh">Обновить</string>
+    <string name="chats_retry">Повторить</string>
+    <string name="chats_filter_all">Все</string>
+    <string name="chats_filter_channels">Каналы</string>
+    <string name="chats_filter_groups">Группы</string>
+    <string name="chats_filter_private">Личные</string>
+    <string name="chats_filter_archived">Архив</string>
+    <string name="chats_kind_channel">Канал</string>
+    <string name="chats_kind_group">Группа</string>
+    <string name="chats_kind_private">Личный чат</string>
+    <string name="chats_kind_saved">Избранное</string>
+    <string name="chats_kind_unknown">Чат</string>
+    <string name="chats_error_network">Не удалось подключиться к Telegram. Проверьте сеть или прокси и повторите попытку.</string>
+    <string name="chats_error_rate_limit">Слишком много запросов. Повторите через %1$d с.</string>
+    <string name="chats_error_configuration">Доступ к Telegram не настроен в этой сборке.</string>
+    <string name="chats_error_generic">Не удалось загрузить чаты.</string>
+    <plurals name="chats_unread">
+        <item quantity="one">%d новых</item>
+        <item quantity="few">%d новых</item>
+        <item quantity="many">%d новых</item>
+        <item quantity="other">%d новых</item>
+    </plurals>
 </resources>
-

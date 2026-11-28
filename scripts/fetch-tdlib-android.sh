@@ -3,7 +3,8 @@
 set -euo pipefail
 
 # TDLib 1.8.71 release commit. v1.8.0 predates the official Android build scripts
-# and the JSONJava binding, so it cannot produce libtdjsonjava.so. See ADR-0007.
+# and the JSONJava binding, so it cannot produce libtdjsonjava.so. See
+# docs/development/native-tdlib.md.
 TDLIB_COMMIT="${TDLIB_COMMIT:-f10611ee1f03f91ddae8185483a1ccfd3d664668}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${TDLIB_SRC_DIR:-${TDLIB_WORK_ROOT:-$ROOT/native/tdlib/build}/src}"

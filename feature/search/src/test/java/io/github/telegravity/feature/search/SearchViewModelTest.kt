@@ -1,0 +1,144 @@
+package io.github.telegravity.feature.search
+
+import io.github.telegravity.core.domain.ChatRepository
+import io.github.telegravity.core.domain.Outcome
+import io.github.telegravity.core.model.ChatFilter
+import io.github.telegravity.core.model.ChatId
+import io.github.telegravity.core.model.ChatKind
+import io.github.telegravity.core.model.ChatSummary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+
+    @get:Rule
+    val dispatcherRule = MainDispatcherRule()
+
+    private val chats = FakeChatRepository()
+
+    @Test
+    fun blankQueryReturnsNoResults() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.results.isEmpty())
+    }
+
+    @Test
+    fun singleCharacterQueryDoesNotSearch() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(SearchAction.QueryChanged("d"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.results.isEmpty())
+    }
+
+    @Test
+    fun findsChatsByTitleIgnoringCase() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"), chat(2, "News"), chat(3, "DOCUMENTARY Club"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(SearchAction.QueryChanged("docu"))
+        advanceUntilIdle()
+
+        val results = viewModel.state.value.results
+        assertEquals(listOf("Documentaries", "DOCUMENTARY Club"), results.map { it.title })
+        assertFalse(viewModel.state.value.searching)
+    }
+
+    @Test
+    fun searchingFlagIsSetWhileTheQueryIsDebounced() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.onAction(SearchAction.QueryChanged("doc"))
+        runCurrent()
+
+        assertTrue(viewModel.state.value.searching)
+
+        advanceTimeBy(300)
+        runCurrent()
+        assertFalse(viewModel.state.value.searching)
+        assertEquals(1, viewModel.state.value.results.size)
+    }
+
+    @Test
+    fun clearResetsQueryAndResults() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(SearchAction.QueryChanged("doc"))
+        advanceUntilIdle()
+        assertEquals(1, viewModel.state.value.results.size)
+
+        viewModel.onAction(SearchAction.Clear)
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.state.value.query)
+        assertTrue(viewModel.state.value.results.isEmpty())
+    }
+
+    private fun viewModel() = SearchViewModel(chats)
+
+    private fun TestScope.collect(viewModel: SearchViewModel) {
+        backgroundScope.launch { viewModel.state.collect {} }
+    }
+
+    private fun chat(id: Long, title: String) = ChatSummary(
+        id = ChatId(id),
+        title = title,
+        kind = ChatKind.CHANNEL
+    )
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = StandardTestDispatcher()
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}
+
+private class FakeChatRepository : ChatRepository {
+    val chats = MutableStateFlow<List<ChatSummary>>(emptyList())
+
+    override fun observeChats(filter: ChatFilter): Flow<List<ChatSummary>> = chats
+    override fun observeChat(id: ChatId): Flow<ChatSummary?> = chats.map { list ->
+        list.firstOrNull { it.id == id }
+    }
+
+    override suspend fun refresh(filter: ChatFilter): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun loadMore(filter: ChatFilter): Outcome<Boolean> = Outcome.Success(false)
+}

@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">Library</string>
+    <string name="library_history_title">Recently watched</string>
+    <string name="library_favorites_title">Favorites</string>
+    <string name="library_progress">%1$d%% watched</string>
+    <string name="library_loading">Loading library…</string>
+    <string name="library_error">The library could not be loaded.</string>
+    <string name="library_retry">Try again</string>
     <string name="library_empty_title">Your library is empty</string>
-    <string name="library_empty_body">Favorites and watched media will be collected here.</string>
+    <string name="library_empty_body">Videos you play and media you mark as favorite will appear here.</string>
 </resources>
-

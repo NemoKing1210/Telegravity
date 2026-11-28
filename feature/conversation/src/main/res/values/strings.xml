@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_back">Back</string>
+    <string name="conversation_fallback_title">Conversation</string>
+    <string name="conversation_refresh">Refresh</string>
+    <string name="conversation_loading">Loading messages…</string>
+    <string name="conversation_loading_older">Loading…</string>
+    <string name="conversation_load_older">Load older</string>
+    <string name="conversation_empty">No supported messages in this chat yet.</string>
+    <string name="conversation_retry">Try again</string>
+    <string name="conversation_error">Messages could not be loaded.</string>
+    <string name="conversation_media_photo">Photo</string>
+    <string name="conversation_media_video">Video</string>
+    <string name="conversation_media_audio">Audio</string>
+    <string name="conversation_media_document">File</string>
+    <string name="conversation_media_meta">%1$s · %2$s</string>
+    <string name="conversation_tab_messages">Messages</string>
+    <string name="conversation_tab_media">Media</string>
+    <string name="conversation_media_empty">This chat has no media yet.</string>
+    <string name="conversation_message_details">Show message details</string>
+    <string name="conversation_details_title">Message details</string>
+    <string name="conversation_details_close">Close</string>
+    <string name="conversation_details_sender">From: %1$s</string>
+    <string name="conversation_details_date">Sent: %1$s</string>
+    <string name="conversation_search">Search</string>
+    <string name="conversation_search_close">Close search</string>
+    <string name="conversation_search_placeholder">Search messages</string>
+    <string name="conversation_search_hint">Type at least two characters.</string>
+    <string name="conversation_searching">Searching…</string>
+    <string name="conversation_search_empty">No messages found.</string>
+    <string name="conversation_search_error">Search failed. Try again.</string>
+    <string name="conversation_search_media_match">Media message</string>
+    <string name="conversation_search_media_only">Media only</string>
+</resources>

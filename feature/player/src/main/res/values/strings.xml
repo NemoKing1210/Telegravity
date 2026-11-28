@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_back">Back</string>
+    <string name="player_fallback_title">Playback</string>
+    <string name="player_loading">Preparing playback…</string>
+    <string name="player_waiting">Waiting for the player…</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_rewind">−10 s</string>
+    <string name="player_forward">+10 s</string>
+    <string name="player_buffering">Buffering…</string>
+    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_retry">Try again</string>
+    <string name="player_download_and_play">Download first, then play</string>
+    <string name="player_error_playback">This media could not be played. Check the connection and try again.</string>
+    <string name="player_error_unsupported">This media type is not supported by the player yet.</string>
+    <string name="player_error_not_found">The media is no longer available in this chat.</string>
+    <string name="player_error_configuration">No Telegram account is active in this build.</string>
+    <string name="player_favorite">Add to favorites</string>
+    <string name="player_unfavorite">Remove from favorites</string>
+    <string name="player_tracks">Tracks</string>
+    <string name="player_tracks_hide">Hide tracks</string>
+    <string name="player_audio_tracks">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_track_fallback">Track %1$d</string>
+    <string name="player_photo_loading">Downloading photo…</string>
+    <string name="player_photo_description">Photo from the chat</string>
+    <string name="player_document_fallback">File from the chat</string>
+    <string name="player_document_open">Open in another app</string>
+    <string name="player_document_no_handler">No app on this device can open this file.</string>
+    <string name="player_protected_content">Protected content: this file can be viewed here but not shared or saved.</string>
+    <string name="player_speed">Speed %1$s×</string>
+    <string name="player_scale_fit">Fit</string>
+    <string name="player_scale_fill">Fill</string>
+    <string name="player_scale_zoom">Zoom</string>
+    <string name="player_resume_title">Continue watching?</string>
+    <string name="player_resume_action">Resume from %1$s</string>
+    <string name="player_start_over">Start over</string>
+</resources>

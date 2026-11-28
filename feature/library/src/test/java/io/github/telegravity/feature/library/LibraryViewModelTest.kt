@@ -1,0 +1,226 @@
+package io.github.telegravity.feature.library
+
+import io.github.telegravity.core.domain.AccountRepository
+import io.github.telegravity.core.domain.ChatRepository
+import io.github.telegravity.core.domain.FavoritesRepository
+import io.github.telegravity.core.domain.MediaRepository
+import io.github.telegravity.core.domain.Outcome
+import io.github.telegravity.core.domain.PlaybackProgressRepository
+import io.github.telegravity.core.model.AccountId
+import io.github.telegravity.core.model.AccountInfo
+import io.github.telegravity.core.model.AppError
+import io.github.telegravity.core.model.ChatFilter
+import io.github.telegravity.core.model.ChatId
+import io.github.telegravity.core.model.ChatKind
+import io.github.telegravity.core.model.ChatSummary
+import io.github.telegravity.core.model.DownloadState
+import io.github.telegravity.core.model.FileDownload
+import io.github.telegravity.core.model.MediaItem
+import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.MediaKind
+import io.github.telegravity.core.model.MessageId
+import io.github.telegravity.core.model.PlaybackProgress
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryViewModelTest {
+
+    @get:Rule
+    val dispatcherRule = MainDispatcherRule()
+
+    private val chats = FakeChatRepository()
+    private val progress = FakeProgressRepository()
+    private val favorites = FakeFavoritesRepository()
+    private val media = FakeMediaRepository()
+    private val accounts = FakeAccountRepository()
+
+    @Test
+    fun mapsHistoryWithChatTitleAndPercent() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(playback(chatId = 5, messageId = 9, position = 50_000))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(1, state.history.size)
+        assertEquals("Documentaries", state.history.first().title)
+        assertEquals(50, state.history.first().progressPercent)
+        assertFalse(state.loading)
+    }
+
+    @Test
+    fun resolvesFavoriteMediaToATitle() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(1, state.favorites.size)
+        assertEquals("Documentaries", state.favorites.first().title)
+        assertEquals(11L, state.favorites.first().messageId)
+    }
+
+    @Test
+    fun unresolvableFavoriteIsHidden() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
+        media.failure = AppError.NotFound("gone")
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.favorites.isEmpty())
+    }
+
+    @Test
+    fun refreshFailureIsReported() = runTest {
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.error is AppError.Network)
+        assertFalse(viewModel.state.value.loading)
+    }
+
+    @Test
+    fun dismissClearsError() = runTest {
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(LibraryAction.DismissError)
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.error)
+    }
+
+    private fun viewModel() = LibraryViewModel(chats, progress, favorites, media, accounts)
+
+    private fun TestScope.collect(viewModel: LibraryViewModel) {
+        backgroundScope.launch { viewModel.state.collect {} }
+    }
+
+    private fun chat(id: Long, title: String) = ChatSummary(
+        id = ChatId(id),
+        title = title,
+        kind = ChatKind.CHANNEL
+    )
+
+    private fun playback(chatId: Long, messageId: Long, position: Long) = PlaybackProgress(
+        accountId = AccountId(1),
+        chatId = ChatId(chatId),
+        messageId = MessageId(messageId),
+        positionMs = position,
+        durationMs = 100_000,
+        updatedAtEpochMs = 0
+    )
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = StandardTestDispatcher()
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}
+
+private class FakeChatRepository : ChatRepository {
+    val chats = MutableStateFlow<List<ChatSummary>>(emptyList())
+    var refreshResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    override fun observeChats(filter: ChatFilter): Flow<List<ChatSummary>> = chats
+    override fun observeChat(id: ChatId): Flow<ChatSummary?> = chats.map { list -> list.firstOrNull { it.id == id } }
+
+    override suspend fun refresh(filter: ChatFilter): Outcome<Unit> = refreshResult
+    override suspend fun loadMore(filter: ChatFilter): Outcome<Boolean> = Outcome.Success(false)
+}
+
+private class FakeProgressRepository : PlaybackProgressRepository {
+    var recent: List<PlaybackProgress> = emptyList()
+
+    override fun observe(key: MediaKey): Flow<PlaybackProgress?> = flowOf(null)
+    override fun observeRecent(limit: Int): Flow<List<PlaybackProgress>> = flowOf(recent)
+    override suspend fun save(progress: PlaybackProgress) = Unit
+    override suspend fun clear(accountId: AccountId) = Unit
+}
+
+private class FakeFavoritesRepository : FavoritesRepository {
+    val keys = MutableStateFlow<Set<MediaKey>>(emptySet())
+
+    override fun observe(accountId: AccountId): Flow<Set<MediaKey>> = keys
+    override fun isFavorite(key: MediaKey): Flow<Boolean> = flowOf(false)
+    override suspend fun setFavorite(key: MediaKey, favorite: Boolean) = Unit
+    override suspend fun clear(accountId: AccountId) = Unit
+}
+
+private class FakeMediaRepository : MediaRepository {
+    var failure: AppError? = null
+
+    override fun observeDownload(key: MediaKey): Flow<FileDownload> = flowOf(
+        FileDownload(key, DownloadState.NOT_DOWNLOADED, 0, null, null)
+    )
+
+    override suspend fun resolve(key: MediaKey): Outcome<MediaItem> {
+        failure?.let { return Outcome.Failure(it) }
+        return Outcome.Success(
+            MediaItem(
+                key = key,
+                kind = MediaKind.VIDEO,
+                fileName = "clip.mp4",
+                fileId = 1
+            )
+        )
+    }
+
+    override suspend fun startDownload(key: MediaKey): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun cancelDownload(key: MediaKey): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun localPath(key: MediaKey): String? = null
+}
+
+private class FakeAccountRepository : AccountRepository {
+    override val account: Flow<AccountInfo?> = MutableStateFlow(
+        AccountInfo(id = AccountId(1), displayName = "Tester")
+    )
+
+    override suspend fun refresh(): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun removeLocalData(): Outcome<Unit> = Outcome.Success(Unit)
+
+    override val slots: Flow<List<String>> = MutableStateFlow(listOf("account-1"))
+    override val activeSlot: Flow<String> = MutableStateFlow("account-1")
+
+    override suspend fun addSlot(): Outcome<String> = Outcome.Success("account-1")
+    override suspend fun switchTo(slotId: String): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun removeSlot(slotId: String): Outcome<Unit> = Outcome.Success(Unit)
+}

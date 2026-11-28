@@ -2,13 +2,17 @@ import com.android.build.api.dsl.LibraryExtension
 import io.github.telegravity.buildlogic.AndroidConfig
 import io.github.telegravity.buildlogic.configureQuality
 import io.github.telegravity.buildlogic.defaultNamespace
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
 }
+
+val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 configure<LibraryExtension> {
     namespace = project.defaultNamespace()
@@ -31,6 +35,12 @@ configure<LibraryExtension> {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+}
+
+dependencies {
+    add("testImplementation", libs.findLibrary("junit").get())
+    add("androidTestImplementation", libs.findLibrary("androidx-test-ext-junit").get())
+    add("androidTestImplementation", libs.findLibrary("androidx-test-runner").get())
 }
 
 kotlin {

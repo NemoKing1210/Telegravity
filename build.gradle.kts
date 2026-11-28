@@ -9,4 +9,17 @@ plugins {
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.ktlint) apply false
+    alias(libs.plugins.cyclonedx)
+}
+
+/**
+ * Release SBOMs describe what ships, so every module only contributes its release runtime
+ * classpath. Pure Kotlin modules have no Android variants and fall back to `runtimeClasspath`.
+ */
+subprojects {
+    tasks.withType<org.cyclonedx.gradle.CyclonedxDirectTask>().configureEach {
+        val androidRelease = project.configurations.findByName("releaseRuntimeClasspath") != null
+        includeConfigs.set(listOf(if (androidRelease) "releaseRuntimeClasspath" else "runtimeClasspath"))
+        failOnUnresolvedDependencies.set(false)
+    }
 }

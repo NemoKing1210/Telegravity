@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_title">Search</string>
-    <string name="search_hint">Search chats and media</string>
-    <string name="search_empty_title">Search your Telegram</string>
-    <string name="search_empty_body">Find a channel, a video or a message across the chats you can access.</string>
+    <string name="search_hint">Type at least two characters to find a chat by name.</string>
+    <string name="search_searching">Searching…</string>
+    <string name="search_no_results">No chats match this query.</string>
+    <string name="search_kind_channel">Channel</string>
+    <string name="search_kind_group">Group</string>
+    <string name="search_kind_private">Private chat</string>
+    <string name="search_kind_saved">Saved messages</string>
+    <string name="search_kind_unknown">Chat</string>
+    <plurals name="search_results">
+        <item quantity="one">%d chat</item>
+        <item quantity="other">%d chats</item>
+    </plurals>
 </resources>
-

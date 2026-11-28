@@ -2,10 +2,74 @@
 <resources>
     <string name="onboarding_title">Добро пожаловать</string>
     <string name="onboarding_privacy_title">Конфиденциальность прежде всего</string>
-    <string name="onboarding_privacy_body">Telegravity подключается напрямую к Telegram. Без аналитики, рекламы и посредников.</string>
+    <string name="onboarding_privacy_body">Telegravity — неофициальный клиент, который использует официальный API Telegram и подключается напрямую к Telegram. Без аналитики, рекламы и посредников.</string>
     <string name="onboarding_sign_in_title">Вход через Telegram</string>
     <string name="onboarding_sign_in_body">Отсканируйте QR-код или войдите по номеру телефона. Сессия остаётся на этом устройстве.</string>
     <string name="onboarding_language_title">Выбор языка</string>
     <string name="onboarding_continue">Продолжить</string>
-</resources>
 
+    <string name="onboarding_sign_in_qr">Войти по QR-коду</string>
+    <string name="onboarding_sign_in_phone">Войти по номеру телефона</string>
+    <string name="onboarding_proxy">Настройки прокси</string>
+    <string name="onboarding_language_system">Системный</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_submit">Продолжить</string>
+
+    <string name="onboarding_phone_title">Номер телефона</string>
+    <string name="onboarding_phone_label">Номер телефона</string>
+    <string name="onboarding_phone_hint">+7 999 123-45-67</string>
+
+    <string name="onboarding_code_title">Введите код</string>
+    <string name="onboarding_code_body">Мы отправили %1$d-значный код в Telegram.</string>
+    <string name="onboarding_code_label">Код</string>
+
+    <string name="onboarding_password_title">Двухэтапная проверка</string>
+    <string name="onboarding_password_body">Введите пароль вашего аккаунта Telegram.</string>
+    <string name="onboarding_password_hint">Подсказка: %1$s</string>
+    <string name="onboarding_password_label">Пароль</string>
+
+    <string name="onboarding_register_title">Создайте профиль</string>
+    <string name="onboarding_first_name">Имя</string>
+    <string name="onboarding_last_name">Фамилия</string>
+    <string name="onboarding_register">Создать аккаунт</string>
+
+    <string name="onboarding_qr_title">Отсканируйте код</string>
+    <string name="onboarding_qr_body">Откройте Telegram на телефоне, перейдите в Настройки → Устройства → Подключить устройство и отсканируйте этот код.</string>
+    <string name="onboarding_qr_waiting">Ожидание подтверждения…</string>
+    <string name="onboarding_qr_content_description">QR-код для входа в Telegram</string>
+
+    <string name="onboarding_proxy_title">Прокси</string>
+    <string name="onboarding_proxy_direct">Прямое подключение</string>
+    <string name="onboarding_proxy_socks5">SOCKS5</string>
+    <string name="onboarding_proxy_mtproto">MTProto</string>
+    <string name="onboarding_proxy_host">Хост</string>
+    <string name="onboarding_proxy_port">Порт</string>
+    <string name="onboarding_proxy_username">Имя пользователя (необязательно)</string>
+    <string name="onboarding_proxy_password">Пароль (необязательно)</string>
+    <string name="onboarding_proxy_secret">Секрет MTProto</string>
+    <string name="onboarding_proxy_save">Сохранить прокси</string>
+    <string name="onboarding_proxy_test">Проверить подключение</string>
+    <string name="onboarding_proxy_latency">Подключено за %1$d мс</string>
+    <string name="onboarding_proxy_saved">Прокси сохранён</string>
+    <string name="onboarding_proxy_invalid_host">Введите корректное имя хоста или IP-адрес.</string>
+    <string name="onboarding_proxy_invalid_port">Введите порт от 1 до 65535.</string>
+    <string name="onboarding_proxy_empty_secret">Введите секрет MTProto.</string>
+    <string name="onboarding_proxy_invalid_secret">Секрет MTProto должен содержать не менее 32 шестнадцатеричных символов.</string>
+    <string name="onboarding_proxy_incomplete_credentials">Введите и имя пользователя, и пароль — или ни то, ни другое.</string>
+
+    <string name="onboarding_accounts_title">Другой аккаунт</string>
+    <string name="onboarding_accounts_hint">На этом устройстве уже выполнен вход в другой аккаунт Telegram. К нему можно вернуться без повторного входа.</string>
+    <string name="onboarding_accounts_slot">Аккаунт %1$s</string>
+
+    <string name="onboarding_loading">Подключение…</string>
+    <string name="onboarding_error_native">Библиотеки Telegram недоступны в этой сборке.</string>
+    <string name="onboarding_error_configuration">В этой сборке нет учётных данных Telegram API. Добавьте их в local.properties и пересоберите приложение.</string>
+    <string name="onboarding_error_auth">Telegram отклонил вход. Проверьте данные и попробуйте снова.</string>
+    <string name="onboarding_error_network">Ошибка сети. Проверьте подключение и попробуйте снова.</string>
+    <string name="onboarding_error_rate_limit">Слишком много попыток. Подождите %1$d с.</string>
+    <string name="onboarding_error_invalid">Некорректное значение. Проверьте его и попробуйте снова.</string>
+    <string name="onboarding_error_unsupported">Это действие не поддерживается.</string>
+    <string name="onboarding_error_not_found">Не найдено.</string>
+    <string name="onboarding_error_security">Безопасное хранилище недоступно на этом устройстве.</string>
+    <string name="onboarding_error_unknown">Что-то пошло не так. Попробуйте снова.</string>
+</resources>

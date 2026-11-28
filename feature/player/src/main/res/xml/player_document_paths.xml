@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- TDLib stores downloaded files under filesDir/tdlib/files. -->
+    <files-path
+        name="tdlib_files"
+        path="tdlib/files/" />
+</paths>

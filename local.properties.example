@@ -1,0 +1,4 @@
+# Copy to local.properties and fill in your own Telegram API credentials from
+# https://my.telegram.org. Never commit local.properties or real credentials.
+telegram.apiId=0
+telegram.apiHash=

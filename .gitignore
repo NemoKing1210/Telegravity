@@ -1,15 +1,20 @@
 # Gradle
 .gradle/
+.kotlin/
 build/
 **/build/
 !build-logic/**/src/**/build/
 local.properties
 
-# Android Studio / IntelliJ
+# Android Studio / IntelliJ / other IDEs
 .idea/
 *.iml
 *.hprof
 captures/
+.fleet/
+.vs/
+out/
+.history/
 
 # Native build outputs
 .externalNativeBuild/
@@ -24,14 +29,38 @@ native/tdlib/tdlib-debug.zip
 # Secrets and signing material
 *.jks
 *.keystore
+*.p12
+*.pfx
 keystore.properties
 .env
 .env.*
 
+# Test, lint and coverage reports (generated outside build/)
+coverage/
+coverage.xml
+*.lcov
+*.exec
+test-results/
+lint-results-*
+*.sarif
+
 # Local working artifacts
+docs/reports/
 docs/superpowers/
+.claude/settings.local.json
 *.log
+*.log.*
 *.apk
 *.aab
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+*.orig
+*.rej
+hs_err_pid*
+replay_pid*
 .DS_Store
 Thumbs.db
+desktop.ini

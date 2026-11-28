@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_back">Назад</string>
+    <string name="conversation_fallback_title">Диалог</string>
+    <string name="conversation_refresh">Обновить</string>
+    <string name="conversation_loading">Загрузка сообщений…</string>
+    <string name="conversation_loading_older">Загрузка…</string>
+    <string name="conversation_load_older">Загрузить старые</string>
+    <string name="conversation_empty">В этом чате пока нет поддерживаемых сообщений.</string>
+    <string name="conversation_retry">Повторить</string>
+    <string name="conversation_error">Не удалось загрузить сообщения.</string>
+    <string name="conversation_media_photo">Фото</string>
+    <string name="conversation_media_video">Видео</string>
+    <string name="conversation_media_audio">Аудио</string>
+    <string name="conversation_media_document">Файл</string>
+    <string name="conversation_media_meta">%1$s · %2$s</string>
+    <string name="conversation_tab_messages">Сообщения</string>
+    <string name="conversation_tab_media">Медиа</string>
+    <string name="conversation_media_empty">В этом чате пока нет медиа.</string>
+    <string name="conversation_message_details">Показать сведения о сообщении</string>
+    <string name="conversation_details_title">О сообщении</string>
+    <string name="conversation_details_close">Закрыть</string>
+    <string name="conversation_details_sender">От: %1$s</string>
+    <string name="conversation_details_date">Отправлено: %1$s</string>
+    <string name="conversation_search">Поиск</string>
+    <string name="conversation_search_close">Закрыть поиск</string>
+    <string name="conversation_search_placeholder">Поиск по сообщениям</string>
+    <string name="conversation_search_hint">Введите не менее двух символов.</string>
+    <string name="conversation_searching">Поиск…</string>
+    <string name="conversation_search_empty">Сообщения не найдены.</string>
+    <string name="conversation_search_error">Не удалось выполнить поиск. Повторите попытку.</string>
+    <string name="conversation_search_media_match">Медиасообщение</string>
+    <string name="conversation_search_media_only">Только медиа</string>
+</resources>

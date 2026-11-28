@@ -1,7 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_empty_title">Settings arrive in the next phase</string>
-    <string name="settings_empty_body">Language, playback, proxy, storage and privacy controls will live here.</string>
+    <string name="settings_account_title">Account</string>
+    <string name="settings_account_unknown">Not signed in</string>
+    <string name="settings_username">@%1$s</string>
+    <string name="settings_connection_title">Connection</string>
+    <string name="settings_connection_ready">Connected</string>
+    <string name="settings_connection_connecting">Connecting…</string>
+    <string name="settings_connection_waiting">Waiting for network</string>
+    <string name="settings_connection_updating">Updating…</string>
+    <string name="settings_connection_unknown">Unknown</string>
+    <string name="settings_proxy_title">Proxy</string>
+    <string name="settings_proxy_direct">Direct connection</string>
+    <string name="settings_proxy_socks5">SOCKS5 proxy</string>
+    <string name="settings_proxy_mtproto">MTProto proxy</string>
+    <string name="settings_proxy_hint">Changes apply to the running Telegram session immediately.</string>
+    <string name="settings_proxy_change">Change proxy</string>
+    <string name="settings_proxy_host">Host</string>
+    <string name="settings_proxy_port">Port</string>
+    <string name="settings_proxy_username">Username (optional)</string>
+    <string name="settings_proxy_password">Password (optional)</string>
+    <string name="settings_proxy_secret">MTProto secret</string>
+    <string name="settings_proxy_save">Save proxy</string>
+    <string name="settings_proxy_test">Test connection</string>
+    <string name="settings_proxy_back">Back</string>
+    <string name="settings_proxy_saved">Proxy saved</string>
+    <string name="settings_proxy_latency">Connected in %1$d ms</string>
+    <string name="settings_proxy_invalid_host">Enter a valid host name or IP address.</string>
+    <string name="settings_proxy_invalid_port">Enter a port between 1 and 65535.</string>
+    <string name="settings_proxy_empty_secret">Enter the MTProto secret.</string>
+    <string name="settings_proxy_invalid_secret">The MTProto secret must be at least 32 hexadecimal characters.</string>
+    <string name="settings_proxy_incomplete_credentials">Enter both the username and the password, or neither.</string>
+    <string name="settings_logout">Log out</string>
+    <string name="settings_logging_out">Logging out…</string>
+    <string name="settings_logout_confirm_body">Signing out removes the local session. Downloaded cache is kept unless you clear it.</string>
+    <string name="settings_logout_confirm">Log out now</string>
+    <string name="settings_logout_cancel">Cancel</string>
+    <string name="settings_storage_title">Storage</string>
+    <string name="settings_storage_hint">Clearing the cache removes downloaded media that Telegram can download again. Thumbnails and stickers are kept.</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clearing_cache">Clearing cache…</string>
+    <string name="settings_clear_cache_confirm">Clear now</string>
+    <string name="settings_clear_cache_cancel">Cancel</string>
+    <string name="settings_cache_cleared">Cache cleared.</string>
+    <string name="settings_cache_limit_title">Cache limit</string>
+    <string name="settings_cache_limit_option">%1$d MiB</string>
+    <string name="settings_cache_limit_hint">Telegravity asks Telegram to trim the cache to about this size. An active download can exceed it, and protected thumbnails and stickers are kept.</string>
+    <string name="settings_error">The action could not be completed. Try again.</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_russian" translatable="false">Русский</string>
+    <string name="settings_playback_title">Playback</string>
+    <string name="settings_playback_resume_hint">Continue videos and audio from where you stopped. Turning this off starts every item from the beginning; saved progress is kept.</string>
+    <string name="settings_playback_on">Resume playback</string>
+    <string name="settings_playback_off">Start from the beginning</string>
+    <string name="settings_accounts_title">Accounts</string>
+    <string name="settings_accounts_hint">Each account keeps its own Telegram session and downloads on this device. Choosing an account switches to it immediately.</string>
+    <string name="settings_accounts_slot">Account %1$s</string>
+    <string name="settings_accounts_active">Active</string>
+    <string name="settings_accounts_switching">Switching account…</string>
+    <string name="settings_accounts_add">Add account</string>
+    <string name="settings_accounts_adding">Adding account…</string>
+    <string name="settings_accounts_remove">Remove account</string>
+    <string name="settings_accounts_removing">Removing account…</string>
+    <string name="settings_accounts_remove_confirm_body">Removing account %1$s deletes its Telegram session and downloaded media from this device. This cannot be undone.</string>
+    <string name="settings_accounts_remove_confirm">Remove now</string>
+    <string name="settings_accounts_remove_cancel">Cancel</string>
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_privacy_body">No analytics, crash reporting or third-party services. Telegram sessions, downloaded media and preferences stay in app-private storage on this device, and logs redact phone numbers, codes, proxy secrets and message content.</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_body">Telegravity is free and open source. It connects to Telegram directly and keeps your session on this device.</string>
 </resources>
-

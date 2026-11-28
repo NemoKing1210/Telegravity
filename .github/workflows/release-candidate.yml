@@ -1,0 +1,54 @@
+name: Release candidate (unsigned)
+
+# Manual only. Produces an unsigned release APK as a compilation/packaging check.
+# Signing happens exclusively on the maintainer's machine; this workflow never
+# receives keystore material and never publishes a release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-release:
+    name: Build unsigned release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Generate SBOM
+        run: ./gradlew --no-daemon cyclonedxBom
+
+      - name: Record checksum
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum ./*.apk > release-sha256.txt
+          cat release-sha256.txt
+
+      - name: Upload unsigned artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegravity-release-unsigned
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/release-sha256.txt
+            build/reports/cyclonedx/bom.json
+          # The APK is unsigned and not installable; keep it short-lived.
+          retention-days: 7

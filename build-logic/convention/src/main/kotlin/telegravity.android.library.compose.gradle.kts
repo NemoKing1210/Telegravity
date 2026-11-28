@@ -26,6 +26,7 @@ dependencies {
     add("androidTestImplementation", libs.findLibrary("androidx-compose-ui-test-junit4").get())
     add("androidTestImplementation", libs.findLibrary("androidx-test-ext-junit").get())
     add("androidTestImplementation", libs.findLibrary("androidx-test-runner").get())
+    add("androidTestImplementation", libs.findLibrary("androidx-test-espresso-core").get())
 }
 
 configure<LibraryExtension> {

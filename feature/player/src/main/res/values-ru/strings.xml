@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_back">Назад</string>
+    <string name="player_fallback_title">Воспроизведение</string>
+    <string name="player_loading">Подготовка воспроизведения…</string>
+    <string name="player_waiting">Ожидание плеера…</string>
+    <string name="player_play">Играть</string>
+    <string name="player_pause">Пауза</string>
+    <string name="player_rewind">−10 с</string>
+    <string name="player_forward">+10 с</string>
+    <string name="player_buffering">Буферизация…</string>
+    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_retry">Повторить</string>
+    <string name="player_download_and_play">Скачать, затем воспроизвести</string>
+    <string name="player_error_playback">Не удалось воспроизвести медиа. Проверьте соединение и повторите попытку.</string>
+    <string name="player_error_unsupported">Этот тип медиа пока не поддерживается плеером.</string>
+    <string name="player_error_not_found">Медиа больше недоступно в этом чате.</string>
+    <string name="player_error_configuration">В этой сборке нет активного аккаунта Telegram.</string>
+    <string name="player_favorite">В избранное</string>
+    <string name="player_unfavorite">Убрать из избранного</string>
+    <string name="player_tracks">Дорожки</string>
+    <string name="player_tracks_hide">Скрыть дорожки</string>
+    <string name="player_audio_tracks">Аудио</string>
+    <string name="player_subtitles">Субтитры</string>
+    <string name="player_subtitles_off">Выкл.</string>
+    <string name="player_track_fallback">Дорожка %1$d</string>
+    <string name="player_photo_loading">Загрузка фотографии…</string>
+    <string name="player_photo_description">Фотография из чата</string>
+    <string name="player_document_fallback">Файл из чата</string>
+    <string name="player_document_open">Открыть в другом приложении</string>
+    <string name="player_document_no_handler">На этом устройстве нет приложения, которое может открыть этот файл.</string>
+    <string name="player_protected_content">Защищённый контент: этот файл можно посмотреть здесь, но нельзя передать или сохранить.</string>
+    <string name="player_speed">Скорость %1$s×</string>
+    <string name="player_scale_fit">Вписать</string>
+    <string name="player_scale_fill">Заполнить</string>
+    <string name="player_scale_zoom">Увеличить</string>
+    <string name="player_resume_title">Продолжить просмотр?</string>
+    <string name="player_resume_action">Продолжить с %1$s</string>
+    <string name="player_start_over">Начать сначала</string>
+</resources>
