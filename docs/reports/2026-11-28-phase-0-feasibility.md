@@ -21,13 +21,13 @@ corresponding evidence exists.
 | Native build host | WSL2 Ubuntu 26.04 LTS, 12 cores, 15 GiB RAM |
 | Native SDK | `/root/android-sdk` (Linux), NDK `27.2.12479018`, CMake `3.22.1` |
 | Emulator | `Medium_Phone_API_36.1`, API 36, x86_64 (phone/tablet image, not a TV image) |
-| git | repository initialised on `main`; initial Phase 0 commit `1390307` |
+| git | repository initialised on `main`; HEAD `34f8bd3`, initial Phase 0 commit `1390307` |
 
 ## Results
 
 | Gate item | Result | Evidence |
 |---|---|---|
-| Clean checkout builds | Passed | `git clone` of `1390307` into an empty temp directory; `ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` → `BUILD SUCCESSFUL in 27s`, 597 tasks |
+| Clean checkout builds | Passed | `git clone` of `34f8bd3` into an empty temp directory; `ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` → `BUILD SUCCESSFUL in 13s`, 597 tasks (27 s on the first, less-cached run) |
 | TV shell builds | Passed | `:app:assembleDebug` → `BUILD SUCCESSFUL`; APK 12,215,143 bytes without native artifacts, 48,665,268 bytes with `arm64-v8a` + `x86_64` |
 | Unit tests pass | Passed | 8 tests, 0 failures, 0 errors: `BuildSmokeTest` (2), `GravityTokensTest` (2), `TdLibAvailabilityTest` (4) |
 | lint / ktlint / detekt | Passed | `BUILD SUCCESSFUL` for the full gate in both the working copy and the clean clone |
