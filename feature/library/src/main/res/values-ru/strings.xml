@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Медиатека</string>
+    <string name="library_empty_title">Медиатека пуста</string>
+    <string name="library_empty_body">Здесь будут собраны избранное и просмотренные материалы.</string>
+</resources>
+

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Продолжить просмотр</string>
+    <string name="home_empty_title">Здесь пока пусто</string>
+    <string name="home_empty_body">Войдите в Telegram, и Telegravity соберёт здесь недавние видео.</string>
+</resources>
+

@@ -1,0 +1,37 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!build-logic/**/src/**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.hprof
+captures/
+
+# Native build outputs
+.externalNativeBuild/
+.cxx/
+native/tdlib/build/
+native/tdlib/libs/
+native/tdlib/java/
+native/tdlib/javadoc/
+native/tdlib/tdlib.zip
+native/tdlib/tdlib-debug.zip
+
+# Secrets and signing material
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Local working artifacts
+docs/superpowers/
+*.log
+*.apk
+*.aab
+.DS_Store
+Thumbs.db

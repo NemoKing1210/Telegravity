@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Telegravity</string>
+
+    <string name="destination_home">Главная</string>
+    <string name="destination_chats">Чаты</string>
+    <string name="destination_library">Медиатека</string>
+    <string name="destination_search">Поиск</string>
+    <string name="destination_settings">Настройки</string>
+
+    <string name="navigation_rail">Основная навигация</string>
+    <string name="shell_loading">Подготовка Telegravity…</string>
+</resources>

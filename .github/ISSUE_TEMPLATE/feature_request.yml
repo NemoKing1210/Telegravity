@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a scoped feature or UX improvement.
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What ten-foot viewing problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the behavior, including D-pad interaction and any Telegram/TDLib capabilities.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - MVP (PLAN.md Phases 0-3)
+        - Beta hardening (Phase 4)
+        - Post-1.0 backlog
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: This request does not require bypassing Telegram access restrictions or protected-content controls.
+          required: true
+        - label: This request does not include personal data or credentials.
+          required: true

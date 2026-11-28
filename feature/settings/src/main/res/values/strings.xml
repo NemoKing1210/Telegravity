@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_empty_title">Settings arrive in the next phase</string>
+    <string name="settings_empty_body">Language, playback, proxy, storage and privacy controls will live here.</string>
+</resources>
+

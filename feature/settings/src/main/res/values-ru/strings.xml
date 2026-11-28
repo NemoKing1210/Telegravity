@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_empty_title">Настройки появятся на следующем этапе</string>
+    <string name="settings_empty_body">Здесь будут язык, воспроизведение, прокси, хранилище и приватность.</string>
+</resources>
+

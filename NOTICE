@@ -1,0 +1,27 @@
+Telegravity
+Copyright 2026 Telegravity contributors
+
+This product includes software developed by third parties. The original Telegravity code is
+licensed under the Apache License, Version 2.0 (see LICENSE). Third-party components remain
+under their own licenses:
+
+- TDLib — Copyright Aliaksei Levin, Arseny Smirnov and TDLib contributors.
+  Boost Software License 1.0. https://github.com/tdlib/td/blob/master/LICENSE_1_0.txt
+- AndroidX, Jetpack Compose and Material Components for TV — Copyright The Android Open
+  Source Project. Apache License 2.0.
+- Kotlin, kotlinx.coroutines and kotlinx.serialization — Copyright JetBrains s.r.o.
+  Apache License 2.0.
+- OpenSSL — Copyright The OpenSSL Project Authors. Apache License 2.0.
+- Coil — Copyright Coil contributors. Apache License 2.0.
+- Dagger/Hilt — Copyright Google LLC. Apache License 2.0.
+- JUnit — Eclipse Public License 1.0.
+- Turbine — Copyright Cash App. Apache License 2.0.
+- ktlint — Copyright Pinterest, Inc. Apache License 2.0.
+- detekt — Copyright detekt contributors. Apache License 2.0.
+
+Telegravity is not affiliated with, endorsed by or sponsored by Telegram Messenger LLP or
+Telegram FZ-LLC. "Telegram" is a trademark of its respective owner and is used only to
+describe protocol compatibility.
+
+This notice is not a complete dependency audit. A full license and asset review is required
+before any public distribution; track it in THIRD_PARTY_NOTICES.md and PLAN.md Phase 5.

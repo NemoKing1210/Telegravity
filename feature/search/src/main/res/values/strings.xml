@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search chats and media</string>
+    <string name="search_empty_title">Search your Telegram</string>
+    <string name="search_empty_body">Find a channel, a video or a message across the chats you can access.</string>
+</resources>
+

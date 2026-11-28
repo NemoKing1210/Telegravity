@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Continue watching</string>
+    <string name="home_empty_title">Nothing here yet</string>
+    <string name="home_empty_body">Sign in to Telegram and Telegravity will collect your recent videos here.</string>
+</resources>
+

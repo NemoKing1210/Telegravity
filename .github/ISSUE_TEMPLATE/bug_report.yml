@@ -1,0 +1,67 @@
+name: Bug report
+description: Report a reproducible defect in Telegravity.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include phone numbers, session keys, QR payloads, proxy secrets or private
+        message content. Security issues belong in a private security advisory, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Telegravity version
+      placeholder: "0.1.0 (commit abcdef1)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      placeholder: "Xiaomi TV Stick 4K, Android 11, arm64-v8a"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Press ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and logs
+      description: Redact all personal and Telegram data from logs.
+    validations:
+      required: true
+  - type: dropdown
+    id: playback
+    attributes:
+      label: Playback involvement
+      options:
+        - Not playback related
+        - Video start/buffering
+        - Seeking
+        - Audio or subtitle tracks
+        - Media session / remote keys
+        - Other playback behavior
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I removed personal data, credentials and message content from this report.
+          required: true
+        - label: This is not a security vulnerability (those go through a private advisory).
+          required: true

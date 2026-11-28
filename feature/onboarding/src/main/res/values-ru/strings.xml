@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_title">Добро пожаловать</string>
+    <string name="onboarding_privacy_title">Конфиденциальность прежде всего</string>
+    <string name="onboarding_privacy_body">Telegravity подключается напрямую к Telegram. Без аналитики, рекламы и посредников.</string>
+    <string name="onboarding_sign_in_title">Вход через Telegram</string>
+    <string name="onboarding_sign_in_body">Отсканируйте QR-код или войдите по номеру телефона. Сессия остаётся на этом устройстве.</string>
+    <string name="onboarding_language_title">Выбор языка</string>
+    <string name="onboarding_continue">Продолжить</string>
+</resources>
+

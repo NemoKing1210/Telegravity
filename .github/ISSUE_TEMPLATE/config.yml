@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/NemoKing1210/Telegravity/security/advisories/new
+    about: Report security issues privately. Never open a public issue for a vulnerability.
+  - name: Telegram API terms and credentials
+    url: https://core.telegram.org/api/terms
+    about: Check Telegram's API terms and obtain your own API credentials.
