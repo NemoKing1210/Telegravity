@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_document_text">Демонстрационный документ Telegravity.\nСоздан в режиме демо.</string>
+
+    <string name="demo_channel_title">Демо-канал</string>
+    <string name="demo_group_title">Демо-группа</string>
+    <string name="demo_private_title">Демо-личные</string>
+    <string name="demo_media_title">Демо-медиа</string>
+    <string name="demo_archive_title">Демо-архив</string>
+
+    <string name="demo_channel_message_1">Добро пожаловать в демо-канал</string>
+    <string name="demo_channel_message_2">Второе сообщение канала</string>
+    <string name="demo_channel_message_3">Третье сообщение канала</string>
+    <string name="demo_group_message_1">Группа передаёт привет</string>
+    <string name="demo_group_message_2">Второе сообщение группы</string>
+    <string name="demo_private_message_1">Привет из личного чата</string>
+    <string name="demo_private_message_2">Второе личное сообщение</string>
+    <string name="demo_archive_message">Сообщение в архиве</string>
+    <string name="demo_media_text">Обзор медиа-чата</string>
+
+    <string name="demo_photo_caption">Демо-фото</string>
+    <string name="demo_video_caption">Демо-видео</string>
+    <string name="demo_audio_caption">Демо-аудио</string>
+    <string name="demo_document_caption">Демо-документ</string>
+
+    <string name="demo_account_name">Демо-аккаунт %1$d</string>
+</resources>

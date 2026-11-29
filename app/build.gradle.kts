@@ -21,6 +21,14 @@ val telegramApiHash = localProperties.getProperty("telegram.apiHash")
     ?: System.getenv("TELEGRAM_API_HASH")
     ?: ""
 
+// Demo mode replaces the Telegram session with scripted content. It is debug-only, and it is
+// on by default exactly when this build has no API credentials to talk to Telegram with.
+val demoMode = when (val property = providers.gradleProperty("telegravity.demo").orNull) {
+    null -> telegramApiId == 0 || telegramApiHash.isBlank()
+    else -> property.toBooleanStrictOrNull()
+        ?: throw GradleException("telegravity.demo must be true or false, was '$property'")
+}
+
 // Release signing material is never committed. Provide keystore.properties (git-ignored)
 // or the matching environment variables; otherwise release builds stay unsigned and are
 // not installable, so release work always requires the maintainer's keystore.
@@ -74,6 +82,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "DEMO_MODE", demoMode.toString())
+        }
         getByName("release") {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
