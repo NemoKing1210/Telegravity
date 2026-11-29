@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">Library</string>
-    <string name="library_history_title">Recently watched</string>
     <string name="library_favorites_title">Favorites</string>
+    <string name="library_tab_history">History</string>
     <string name="library_progress">%1$d%% watched</string>
     <string name="library_loading">Loading library…</string>
     <string name="library_error">The library could not be loaded.</string>
+    <string name="library_cached_error">The library could not be refreshed. Showing saved entries.</string>
     <string name="library_retry">Try again</string>
-    <string name="library_empty_title">Your library is empty</string>
-    <string name="library_empty_body">Videos you play and media you mark as favorite will appear here.</string>
+    <string name="library_empty_favorites_title">No favorites yet</string>
+    <string name="library_empty_favorites_body">Mark media as favorite in a chat or in the player and it will appear here.</string>
+    <string name="library_empty_history_title">Nothing watched yet</string>
+    <string name="library_empty_history_body">Media you play will appear here together with your progress.</string>
+    <string name="library_browse_chats">Browse chats</string>
+    <string name="library_open_home">Open Home</string>
+    <string name="library_media_photo">Photo</string>
+    <string name="library_media_video">Video</string>
+    <string name="library_media_audio">Audio</string>
+    <string name="library_media_document">File</string>
 </resources>

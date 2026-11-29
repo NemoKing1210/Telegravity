@@ -1,6 +1,8 @@
 package io.github.telegravity.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,31 +12,50 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.component.GravityCard
+import io.github.telegravity.core.designsystem.component.GravityConfirmDialog
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
+import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.model.AppLanguage
-import io.github.telegravity.core.model.ConnectionState
 
+/**
+ * Settings entry: a labeled category list, and either a side-by-side detail on wide layouts or
+ * a category page on compact ones. Focus starts on the active category and Back leaves a
+ * compact detail before the screen.
+ */
 @Composable
 fun SettingsScreen(
     onSignedOut: () -> Unit,
     modifier: Modifier = Modifier,
+    appVersion: String = "",
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -45,88 +66,339 @@ fun SettingsScreen(
         }
     }
 
+    SettingsContent(
+        state = state,
+        viewModel = viewModel,
+        appVersion = appVersion,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun SettingsContent(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    modifier: Modifier = Modifier,
+    appVersion: String = ""
+) {
+    val metrics = currentGravityMetrics(railVisible = true)
+    var active by rememberSaveable { mutableStateOf(SettingsCategory.ACCOUNTS) }
+    var detailOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingDetailFocus by remember { mutableStateOf(false) }
+    val categoryFocus = remember { FocusRequester() }
+    val detailFirstFocus = remember { FocusRequester() }
+
+    // Return focus to the last active category, and start on Accounts at first entry.
+    LaunchedEffect(Unit) { runCatching { categoryFocus.requestFocus() } }
+    LaunchedEffect(active, pendingDetailFocus) {
+        if (pendingDetailFocus && metrics.settingsSplit) {
+            withFrameNanos { }
+            runCatching { detailFirstFocus.requestFocus() }
+            pendingDetailFocus = false
+        }
+    }
+    // Compact layouts turn a category into a page; Back returns to the category list.
+    BackHandler(enabled = !metrics.settingsSplit && detailOpen) {
+        detailOpen = false
+        runCatching { categoryFocus.requestFocus() }
+    }
+
+    val enter: (SettingsCategory) -> Unit = { category ->
+        active = category
+        if (metrics.settingsSplit) {
+            pendingDetailFocus = true
+        } else {
+            detailOpen = true
+        }
+    }
+
+    SettingsLayout(
+        active = active,
+        detailOpen = detailOpen,
+        split = metrics.settingsSplit,
+        state = state,
+        viewModel = viewModel,
+        appVersion = appVersion,
+        categoryFocus = categoryFocus,
+        detailFirstFocus = detailFirstFocus,
+        onEnter = enter,
+        onLeaveDetail = {
+            detailOpen = false
+            runCatching { categoryFocus.requestFocus() }
+        },
+        modifier = modifier
+            .padding(
+                horizontal = metrics.contentHorizontalPadding,
+                vertical = metrics.contentVerticalPadding
+            )
+    )
+
+    ConfirmationDialogs(state = state, viewModel = viewModel)
+}
+
+@Composable
+private fun SettingsLayout(
+    active: SettingsCategory,
+    detailOpen: Boolean,
+    split: Boolean,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    appVersion: String,
+    categoryFocus: FocusRequester,
+    detailFirstFocus: FocusRequester,
+    onEnter: (SettingsCategory) -> Unit,
+    onLeaveDetail: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        if (split) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(0.34f)) {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        modifier = Modifier.testTag("settings_title"),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = GravityColors.TextPrimary
+                    )
+                    Spacer(Modifier.height(GravitySpacing.lg))
+                    CategoryList(active = active, activeFocus = categoryFocus, onEnter = onEnter)
+                }
+                Spacer(Modifier.width(GravitySpacing.xl))
+                DetailPane(
+                    category = active,
+                    state = state,
+                    viewModel = viewModel,
+                    appVersion = appVersion,
+                    firstFocus = detailFirstFocus,
+                    onBack = null,
+                    modifier = Modifier.weight(0.66f)
+                )
+            }
+        } else if (detailOpen) {
+            DetailPane(
+                category = active,
+                state = state,
+                viewModel = viewModel,
+                appVersion = appVersion,
+                firstFocus = detailFirstFocus,
+                onBack = onLeaveDetail,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    modifier = Modifier.testTag("settings_title"),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = GravityColors.TextPrimary
+                )
+                Spacer(Modifier.height(GravitySpacing.lg))
+                CategoryList(active = active, activeFocus = categoryFocus, onEnter = onEnter)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryList(active: SettingsCategory, activeFocus: FocusRequester, onEnter: (SettingsCategory) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
+        SettingsCategory.entries.forEach { category ->
+            GravityCard(
+                onClick = { onEnter(category) },
+                selected = category == active,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (category == active) Modifier.focusRequester(activeFocus) else Modifier)
+                    .testTag("settings_category_${category.name.lowercase()}")
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(category.iconRes),
+                        contentDescription = null,
+                        tint = if (category == active) GravityColors.Accent else GravityColors.TextSecondary,
+                        modifier = Modifier.width(GravityDimens.iconSize)
+                    )
+                    Spacer(Modifier.width(GravityDimens.iconLabelSpacing))
+                    Text(
+                        text = stringResource(category.labelRes),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (category == active) GravityColors.Accent else GravityColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailPane(
+    category: SettingsCategory,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    appVersion: String,
+    firstFocus: FocusRequester,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(
-                horizontal = GravityDimens.contentHorizontalPadding,
-                vertical = GravitySpacing.xl
-            )
     ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            modifier = Modifier.testTag("settings_title"),
-            style = MaterialTheme.typography.displayLarge,
-            color = GravityColors.TextPrimary
-        )
-        Spacer(Modifier.height(GravitySpacing.lg))
-
-        AccountSection(state)
-        AccountsSection(
-            accounts = state.accounts,
-            onSwitch = viewModel::switchAccount,
-            onAdd = viewModel::addAccount,
-            onRequestRemove = viewModel::requestRemoveAccount,
-            onConfirmRemove = viewModel::confirmRemoveAccount,
-            onCancelRemove = viewModel::cancelRemoveAccount
-        )
-        LanguageSection(state.language, viewModel)
-        ProxySection(
-            proxy = state.proxy,
-            editor = state.proxyEditor,
-            onOpen = { viewModel.proxyEditor.open(state.proxy) },
-            onClose = viewModel.proxyEditor::close,
-            onEdit = viewModel.proxyEditor::edit,
-            onSave = viewModel.proxyEditor::save,
-            onTest = viewModel.proxyEditor::test
-        )
-        StorageSection(state, viewModel)
-        PlaybackSection(
-            resumePlayback = state.resumePlayback,
-            onSetResumePlayback = viewModel::setResumePlayback
-        )
-        SectionTitle(stringResource(R.string.settings_privacy_title))
-        Text(
-            text = stringResource(R.string.settings_privacy_body),
-            modifier = Modifier.testTag("settings_privacy_body"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.TextSecondary
-        )
-        LogoutSection(state, viewModel)
+        DetailHeader(category = category, onBack = onBack)
+        Spacer(Modifier.height(GravitySpacing.md))
+        when (category) {
+            SettingsCategory.ACCOUNTS -> {
+                AccountSection(state)
+                AccountsSection(
+                    accounts = state.accounts,
+                    onSwitch = viewModel::switchAccount,
+                    onAdd = viewModel::addAccount,
+                    onRequestRemove = viewModel::requestRemoveAccount,
+                    onConfirmRemove = viewModel::confirmRemoveAccount,
+                    onCancelRemove = viewModel::cancelRemoveAccount,
+                    inlineConfirmation = false,
+                    firstFocus = firstFocus
+                )
+                LogoutSection(state, viewModel)
+            }
+            SettingsCategory.LANGUAGE -> LanguageSection(state.language, viewModel, firstFocus)
+            SettingsCategory.CONNECTION -> ProxySection(
+                proxy = state.proxy,
+                editor = state.proxyEditor,
+                onOpen = { viewModel.proxyEditor.open(state.proxy) },
+                onClose = viewModel.proxyEditor::close,
+                onEdit = viewModel.proxyEditor::edit,
+                onSave = viewModel.proxyEditor::save,
+                onTest = viewModel.proxyEditor::test,
+                firstFocus = firstFocus
+            )
+            SettingsCategory.STORAGE -> StorageSection(state, viewModel, firstFocus)
+            SettingsCategory.PLAYBACK -> PlaybackSection(
+                resumePlayback = state.resumePlayback,
+                onSetResumePlayback = viewModel::setResumePlayback,
+                firstFocus = firstFocus
+            )
+            SettingsCategory.PRIVACY -> {
+                SectionTitle(stringResource(R.string.settings_privacy_title))
+                Text(
+                    text = stringResource(R.string.settings_privacy_body),
+                    modifier = Modifier.testTag("settings_privacy_body"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = GravityColors.TextSecondary
+                )
+            }
+            SettingsCategory.ABOUT -> AboutSection(appVersion)
+        }
         state.error?.let {
-            Spacer(Modifier.height(GravitySpacing.sm))
-            GravityCard(onClick = viewModel::dismissError) {
+            Spacer(Modifier.height(GravitySpacing.md))
+            GravityCard(onClick = viewModel::dismissError, modifier = Modifier.testTag("settings_error")) {
                 Text(
                     text = stringResource(R.string.settings_error),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = GravityColors.Error
                 )
             }
         }
+    }
+}
 
-        SectionTitle(stringResource(R.string.settings_about_title))
+/** The category title, with a Back control on the compact page form. */
+@Composable
+private fun DetailHeader(category: SettingsCategory, onBack: (() -> Unit)?) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            GravityCard(onClick = onBack, modifier = Modifier.testTag("settings_back")) {
+                Text(
+                    text = stringResource(R.string.settings_back),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GravityColors.TextPrimary
+                )
+            }
+            Spacer(Modifier.width(GravitySpacing.md))
+        }
         Text(
-            text = stringResource(R.string.settings_about_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.TextSecondary
+            text = stringResource(category.labelRes),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("settings_detail_title"),
+            style = MaterialTheme.typography.headlineLarge,
+            color = GravityColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * One confirmation dialog for cache clearing, account removal and sign-out. Cancel holds the
+ * initial focus, and a running operation disables both actions so it cannot be submitted twice.
+ */
+@Composable
+private fun ConfirmationDialogs(state: SettingsUiState, viewModel: SettingsViewModel) {
+    when {
+        state.confirmingClearCache -> GravityConfirmDialog(
+            title = stringResource(R.string.settings_clear_cache_title),
+            body = stringResource(R.string.settings_clear_cache_body),
+            confirmLabel = stringResource(R.string.settings_clear_cache_confirm),
+            cancelLabel = stringResource(R.string.settings_clear_cache_cancel),
+            onConfirm = viewModel::confirmClearCache,
+            onCancel = viewModel::cancelClearCache,
+            confirmTag = "settings_clear_cache_confirm",
+            cancelTag = "settings_clear_cache_cancel",
+            running = state.clearingCache,
+            runningLabel = stringResource(R.string.settings_clearing_cache)
+        )
+        state.confirmingLogout -> GravityConfirmDialog(
+            title = stringResource(R.string.settings_logout_title),
+            body = stringResource(R.string.settings_logout_confirm_body),
+            confirmLabel = stringResource(R.string.settings_logout_confirm),
+            cancelLabel = stringResource(R.string.settings_logout_cancel),
+            onConfirm = viewModel::confirmLogout,
+            onCancel = viewModel::cancelLogout,
+            confirmTag = "settings_logout_confirm",
+            cancelTag = "settings_logout_cancel",
+            running = state.loggingOut,
+            runningLabel = stringResource(R.string.settings_logging_out)
+        )
+        state.accounts.confirmingRemove -> GravityConfirmDialog(
+            title = stringResource(R.string.settings_accounts_remove_title),
+            body = stringResource(
+                R.string.settings_accounts_remove_confirm_body,
+                slotNumber(state.accounts.removeTarget ?: state.accounts.activeSlot)
+            ),
+            confirmLabel = stringResource(R.string.settings_accounts_remove_confirm),
+            cancelLabel = stringResource(R.string.settings_accounts_remove_cancel),
+            onConfirm = viewModel::confirmRemoveAccount,
+            onCancel = viewModel::cancelRemoveAccount,
+            confirmTag = "settings_accounts_remove_confirm",
+            cancelTag = "settings_accounts_remove_cancel",
+            running = state.accounts.removing,
+            runningLabel = stringResource(R.string.settings_accounts_removing)
         )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StorageSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+private fun StorageSection(state: SettingsUiState, viewModel: SettingsViewModel, firstFocus: FocusRequester?) {
     SectionTitle(stringResource(R.string.settings_storage_title))
     Text(
         text = stringResource(R.string.settings_storage_hint),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         color = GravityColors.TextSecondary
     )
-    Spacer(Modifier.height(GravitySpacing.sm))
+    Spacer(Modifier.height(GravitySpacing.md))
     Text(
         text = stringResource(R.string.settings_cache_limit_title),
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
         color = GravityColors.TextPrimary
     )
     Spacer(Modifier.height(GravitySpacing.xs))
@@ -135,54 +407,45 @@ private fun StorageSection(state: SettingsUiState, viewModel: SettingsViewModel)
         horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
     ) {
-        CACHE_LIMIT_OPTIONS.forEach { mib ->
+        CACHE_LIMIT_OPTIONS.forEachIndexed { index, mib ->
             ChoiceOption(
                 label = stringResource(R.string.settings_cache_limit_option, mib),
                 selected = state.cacheLimitMiB == mib,
                 tag = "settings_cache_limit_$mib",
+                focusRequester = firstFocus.takeIf { index == 0 },
                 onClick = { viewModel.setCacheLimit(mib) }
             )
         }
     }
     Text(
         text = stringResource(R.string.settings_cache_limit_hint),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         color = GravityColors.TextSecondary
     )
-    Spacer(Modifier.height(GravitySpacing.sm))
-    if (state.confirmingClearCache) {
-        ConfirmRow(
-            confirmLabel = stringResource(R.string.settings_clear_cache_confirm),
-            cancelLabel = stringResource(R.string.settings_clear_cache_cancel),
-            confirmTag = "settings_clear_cache_confirm",
-            cancelTag = "settings_clear_cache_cancel",
-            onConfirm = viewModel::confirmClearCache,
-            onCancel = viewModel::cancelClearCache
+    Spacer(Modifier.height(GravitySpacing.md))
+    GravityCard(
+        onClick = viewModel::requestClearCache,
+        enabled = !state.clearingCache,
+        modifier = Modifier.testTag("settings_clear_cache")
+    ) {
+        Text(
+            text = stringResource(
+                if (state.clearingCache) {
+                    R.string.settings_clearing_cache
+                } else {
+                    R.string.settings_clear_cache
+                }
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            color = GravityColors.TextPrimary
         )
-    } else {
-        GravityCard(
-            onClick = viewModel::requestClearCache,
-            modifier = Modifier.testTag("settings_clear_cache")
-        ) {
-            Text(
-                text = stringResource(
-                    if (state.clearingCache) {
-                        R.string.settings_clearing_cache
-                    } else {
-                        R.string.settings_clear_cache
-                    }
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                color = GravityColors.TextPrimary
-            )
-        }
     }
     if (state.cacheCleared) {
         Spacer(Modifier.height(GravitySpacing.xs))
         Text(
             text = stringResource(R.string.settings_cache_cleared),
             modifier = Modifier.testTag("settings_cache_cleared"),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = GravityColors.Accent
         )
     }
@@ -193,11 +456,15 @@ private fun StorageSection(state: SettingsUiState, viewModel: SettingsViewModel)
  * beginning without deleting recorded progress.
  */
 @Composable
-internal fun PlaybackSection(resumePlayback: Boolean, onSetResumePlayback: (Boolean) -> Unit) {
+internal fun PlaybackSection(
+    resumePlayback: Boolean,
+    onSetResumePlayback: (Boolean) -> Unit,
+    firstFocus: FocusRequester? = null
+) {
     SectionTitle(stringResource(R.string.settings_playback_title))
     Text(
         text = stringResource(R.string.settings_playback_resume_hint),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         color = GravityColors.TextSecondary
     )
     Spacer(Modifier.height(GravitySpacing.sm))
@@ -206,6 +473,7 @@ internal fun PlaybackSection(resumePlayback: Boolean, onSetResumePlayback: (Bool
             label = stringResource(R.string.settings_playback_on),
             selected = resumePlayback,
             tag = "settings_playback_on",
+            focusRequester = firstFocus,
             onClick = { onSetResumePlayback(true) }
         )
         ChoiceOption(
@@ -218,217 +486,42 @@ internal fun PlaybackSection(resumePlayback: Boolean, onSetResumePlayback: (Bool
 }
 
 @Composable
-private fun LogoutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    Spacer(Modifier.height(GravitySpacing.lg))
-    if (state.confirmingLogout) {
-        Text(
-            text = stringResource(R.string.settings_logout_confirm_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.TextSecondary
-        )
-        Spacer(Modifier.height(GravitySpacing.sm))
-        ConfirmRow(
-            confirmLabel = stringResource(R.string.settings_logout_confirm),
-            cancelLabel = stringResource(R.string.settings_logout_cancel),
-            confirmTag = "settings_logout_confirm",
-            cancelTag = "settings_logout_cancel",
-            onConfirm = viewModel::confirmLogout,
-            onCancel = viewModel::cancelLogout
-        )
-    } else {
-        GravityCard(
-            onClick = viewModel::requestLogout,
-            modifier = Modifier.testTag("settings_logout")
-        ) {
-            Text(
-                text = stringResource(
-                    if (state.loggingOut) R.string.settings_logging_out else R.string.settings_logout
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                color = GravityColors.TextPrimary
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConfirmRow(
-    confirmLabel: String,
-    cancelLabel: String,
-    confirmTag: String,
-    cancelTag: String,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        GravityCard(onClick = onConfirm, modifier = Modifier.testTag(confirmTag)) {
-            Text(
-                text = confirmLabel,
-                style = MaterialTheme.typography.titleMedium,
-                color = GravityColors.Error
-            )
-        }
-        GravityCard(onClick = onCancel, modifier = Modifier.testTag(cancelTag)) {
-            Text(
-                text = cancelLabel,
-                style = MaterialTheme.typography.titleMedium,
-                color = GravityColors.TextPrimary
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccountSection(state: SettingsUiState) {
-    SectionTitle(stringResource(R.string.settings_account_title))
+private fun AboutSection(appVersion: String) {
+    SectionTitle(stringResource(R.string.settings_about_title))
     Text(
-        text = state.account?.displayName ?: stringResource(R.string.settings_account_unknown),
-        style = MaterialTheme.typography.titleLarge,
-        color = GravityColors.TextPrimary
-    )
-    state.account?.username?.let { username ->
-        Text(
-            text = stringResource(R.string.settings_username, username),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.TextSecondary
-        )
-    }
-
-    SectionTitle(stringResource(R.string.settings_connection_title))
-    Text(
-        text = connectionText(state.connection),
+        text = stringResource(R.string.settings_about_body),
+        modifier = Modifier.testTag("settings_about_body"),
         style = MaterialTheme.typography.bodyLarge,
-        color = GravityColors.TextPrimary
-    )
-}
-
-/**
- * Account slots on this device. Switching replaces the running TDLib session, so the section
- * is the only place the user can move between accounts; removal is destructive and therefore
- * goes through the same confirmation row as logout and cache clearing.
- */
-@Composable
-internal fun AccountsSection(
-    accounts: AccountsUiState,
-    onSwitch: (String) -> Unit,
-    onAdd: () -> Unit,
-    onRequestRemove: () -> Unit,
-    onConfirmRemove: () -> Unit,
-    onCancelRemove: () -> Unit
-) {
-    SectionTitle(stringResource(R.string.settings_accounts_title))
-    Text(
-        text = stringResource(R.string.settings_accounts_hint),
-        style = MaterialTheme.typography.bodyMedium,
         color = GravityColors.TextSecondary
     )
+    if (appVersion.isNotBlank()) {
+        Spacer(Modifier.height(GravitySpacing.sm))
+        Text(
+            text = stringResource(R.string.settings_about_version, appVersion),
+            modifier = Modifier.testTag("settings_about_version"),
+            style = MaterialTheme.typography.bodyLarge,
+            color = GravityColors.TextPrimary
+        )
+    }
     Spacer(Modifier.height(GravitySpacing.sm))
-    Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        accounts.slots.forEach { slot ->
-            AccountOption(
-                label = stringResource(R.string.settings_accounts_slot, slotNumber(slot)),
-                active = slot == accounts.activeSlot,
-                tag = "settings_accounts_slot_${slotNumber(slot)}",
-                onClick = { onSwitch(slot) }
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-            GravityCard(onClick = onAdd, modifier = Modifier.testTag("settings_accounts_add")) {
-                Text(
-                    text = stringResource(
-                        if (accounts.adding) R.string.settings_accounts_adding else R.string.settings_accounts_add
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = GravityColors.TextPrimary
-                )
-            }
-            if (accounts.slots.size >= MIN_SLOTS_TO_REMOVE) {
-                GravityCard(
-                    onClick = onRequestRemove,
-                    modifier = Modifier.testTag("settings_accounts_remove")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (accounts.removing) {
-                                R.string.settings_accounts_removing
-                            } else {
-                                R.string.settings_accounts_remove
-                            }
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = GravityColors.Error
-                    )
-                }
-            }
-        }
-    }
-    if (accounts.confirmingRemove) {
-        Spacer(Modifier.height(GravitySpacing.sm))
-        Text(
-            text = stringResource(
-                R.string.settings_accounts_remove_confirm_body,
-                slotNumber(accounts.removeTarget ?: accounts.activeSlot)
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.TextSecondary
-        )
-        Spacer(Modifier.height(GravitySpacing.sm))
-        ConfirmRow(
-            confirmLabel = stringResource(R.string.settings_accounts_remove_confirm),
-            cancelLabel = stringResource(R.string.settings_accounts_remove_cancel),
-            confirmTag = "settings_accounts_remove_confirm",
-            cancelTag = "settings_accounts_remove_cancel",
-            onConfirm = onConfirmRemove,
-            onCancel = onCancelRemove
-        )
-    }
-    accounts.switchingTo?.let {
-        Spacer(Modifier.height(GravitySpacing.xs))
-        Text(
-            text = stringResource(R.string.settings_accounts_switching),
-            modifier = Modifier.testTag("settings_accounts_switching"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = GravityColors.Accent
-        )
-    }
+    Text(
+        text = stringResource(R.string.settings_about_notices),
+        modifier = Modifier.testTag("settings_about_notices"),
+        style = MaterialTheme.typography.bodyLarge,
+        color = GravityColors.TextSecondary
+    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccountOption(label: String, active: Boolean, tag: String, onClick: () -> Unit) {
-    GravityCard(
-        onClick = onClick,
-        // Colour alone must not carry the active account for TalkBack, so publish it as state.
-        modifier = Modifier.testTag(tag).semantics { this.selected = active }
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (active) GravityColors.Accent else GravityColors.TextPrimary
-        )
-        if (active) {
-            Text(
-                text = stringResource(R.string.settings_accounts_active),
-                style = MaterialTheme.typography.bodyMedium,
-                color = GravityColors.TextSecondary
-            )
-        }
-    }
-}
-
-/** Slots are persisted as `account-N`, so the trailing number is the label users see. */
-private fun slotNumber(slotId: String): String = slotId.substringAfterLast('-')
-
-/** One slot must always remain; signing out is the way to leave the last one. */
-private const val MIN_SLOTS_TO_REMOVE = 2
-
-@Composable
-private fun LanguageSection(language: AppLanguage, viewModel: SettingsViewModel) {
+private fun LanguageSection(language: AppLanguage, viewModel: SettingsViewModel, firstFocus: FocusRequester? = null) {
     SectionTitle(stringResource(R.string.settings_language_title))
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
         ChoiceOption(
             label = stringResource(R.string.settings_language_system),
             selected = language == AppLanguage.SYSTEM,
             tag = "settings_language_system",
+            focusRequester = firstFocus,
             onClick = { viewModel.setLanguage(AppLanguage.SYSTEM) }
         )
         ChoiceOption(
@@ -447,11 +540,20 @@ private fun LanguageSection(language: AppLanguage, viewModel: SettingsViewModel)
 }
 
 @Composable
-internal fun ChoiceOption(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ChoiceOption(
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
+) {
     GravityCard(
         onClick = onClick,
         // Colour alone must not carry the selection for TalkBack, so publish it as state.
-        modifier = Modifier.testTag(tag).semantics { this.selected = selected }
+        modifier = Modifier
+            .testTag(tag)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .semantics { this.selected = selected }
     ) {
         Text(
             text = label,
@@ -470,15 +572,6 @@ internal fun SectionTitle(text: String) {
         color = GravityColors.TextSecondary
     )
     Spacer(Modifier.height(GravitySpacing.xs))
-}
-
-@Composable
-private fun connectionText(connection: ConnectionState): String = when (connection.state) {
-    ConnectionState.State.READY -> stringResource(R.string.settings_connection_ready)
-    ConnectionState.State.CONNECTING -> stringResource(R.string.settings_connection_connecting)
-    ConnectionState.State.WAITING_FOR_NETWORK -> stringResource(R.string.settings_connection_waiting)
-    ConnectionState.State.UPDATING -> stringResource(R.string.settings_connection_updating)
-    ConnectionState.State.UNKNOWN -> stringResource(R.string.settings_connection_unknown)
 }
 
 private val CACHE_LIMIT_OPTIONS = listOf(256, 512, 1024, 2048)

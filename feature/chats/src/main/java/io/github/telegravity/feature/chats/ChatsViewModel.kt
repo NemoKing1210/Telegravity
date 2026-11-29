@@ -26,8 +26,23 @@ data class ChatsUiState(
     val busy: Boolean = false,
     val loadingMore: Boolean = false,
     val endReached: Boolean = false,
-    val error: AppError? = null
-)
+    val error: AppError? = null,
+    /**
+     * A failed page request. It never replaces the rows that are already on screen; the retry
+     * lives at the list edge instead.
+     */
+    val pageError: AppError? = null
+) {
+    val hasChats: Boolean
+        get() = chats.isNotEmpty()
+
+    /** Only an empty list makes a load failure blocking; cached rows stay usable. */
+    val blockingError: AppError?
+        get() = error.takeUnless { hasChats }
+
+    val showLoadMore: Boolean
+        get() = !endReached
+}
 
 sealed interface ChatsAction {
     data object Refresh : ChatsAction
@@ -55,7 +70,8 @@ class ChatsViewModel @Inject constructor(
             busy = localState.busy,
             loadingMore = localState.loadingMore,
             endReached = localState.endReached,
-            error = localState.error
+            error = localState.error,
+            pageError = localState.pageError
         )
     }.stateIn(
         scope = viewModelScope,
@@ -80,7 +96,9 @@ class ChatsViewModel @Inject constructor(
         if (local.value.busy) {
             return
         }
-        local.update { it.copy(busy = true, loading = initial || !it.chatsLoaded, error = null) }
+        local.update {
+            it.copy(busy = true, loading = initial || !it.chatsLoaded, error = null, pageError = null)
+        }
         viewModelScope.launch {
             val result = repository.refresh(filter.value)
             local.update {
@@ -100,14 +118,15 @@ class ChatsViewModel @Inject constructor(
         if (current.busy || current.endReached) {
             return
         }
-        local.update { it.copy(busy = true, loadingMore = true, error = null) }
+        local.update { it.copy(busy = true, loadingMore = true, pageError = null) }
         viewModelScope.launch {
             when (val result = repository.loadMore(filter.value)) {
                 is Outcome.Success -> local.update {
                     it.copy(busy = false, loadingMore = false, endReached = !result.value)
                 }
+                // The rows already shown stay usable; the retry belongs at the list edge.
                 is Outcome.Failure -> local.update {
-                    it.copy(busy = false, loadingMore = false, error = result.error)
+                    it.copy(busy = false, loadingMore = false, pageError = result.error)
                 }
             }
         }
@@ -118,7 +137,7 @@ class ChatsViewModel @Inject constructor(
             return
         }
         filter.value = selected
-        local.update { it.copy(loading = true, endReached = false, error = null) }
+        local.update { it.copy(loading = true, endReached = false, error = null, pageError = null) }
         reload(initial = true)
     }
 
@@ -128,7 +147,8 @@ class ChatsViewModel @Inject constructor(
         val loading: Boolean = true,
         val loadingMore: Boolean = false,
         val endReached: Boolean = false,
-        val error: AppError? = null
+        val error: AppError? = null,
+        val pageError: AppError? = null
     )
 
     private companion object {

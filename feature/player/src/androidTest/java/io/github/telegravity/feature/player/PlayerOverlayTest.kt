@@ -2,6 +2,7 @@ package io.github.telegravity.feature.player
 
 import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.telegravity.core.designsystem.theme.GravityTheme
@@ -74,14 +76,77 @@ class PlayerOverlayTest {
         composeRule.onNodeWithTag("player_toggle").assertIsDisplayed()
     }
 
-    private fun show(state: PlayerUiState, actions: MutableList<PlayerAction>) {
+    /** The remote steps the uncommitted target, OK commits it, and the bar follows playback again. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aCommittedSeekReleasesTheAdjustment() {
+        val actions = mutableListOf<PlayerAction>()
+        show(
+            PlayerUiState(
+                loading = false,
+                media = video(),
+                durationMs = 100_000,
+                positionMs = 10_000
+            ),
+            actions
+        )
+        leaveTouchMode()
+        composeRule.onNodeWithTag("player_timeline").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player_timeline").performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player_seek_hint").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("player_timeline").performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+
+        assertEquals(PlayerAction.SeekTo(20_000), actions.last())
+        composeRule.onNodeWithTag("player_seek_hint").assertDoesNotExist()
+    }
+
+    /** A focused timeline is an active control, so the overlay must not retreat under it. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aFocusedTimelineKeepsTheControlsOnScreen() {
+        show(PlayerUiState(loading = false, media = video(), isPlaying = true, durationMs = 100_000), mutableListOf())
+        leaveTouchMode()
+        composeRule.onNodeWithTag("player_timeline").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        Thread.sleep(AUTO_HIDE_WAIT_MS)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player_toggle").assertIsDisplayed()
+    }
+
+    /** The visible Back control must do exactly what the remote's Back does. */
+    @Test
+    fun theBackControlClosesAnOpenPanelBeforeLeavingThePlayer() {
+        var backs = 0
+        show(
+            PlayerUiState(loading = false, media = video(), durationMs = 100_000),
+            mutableListOf(),
+            onBack = { backs++ }
+        )
+        composeRule.onNodeWithTag("player_speed").performClick()
+        composeRule.onNodeWithTag("player_speed_title").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("player_back").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player_speed_title").assertDoesNotExist()
+        assertEquals(0, backs)
+    }
+
+    private fun show(state: PlayerUiState, actions: MutableList<PlayerAction>, onBack: () -> Unit = {}) {
         composeRule.setContent {
             GravityTheme {
                 PlayerContent(
                     state = state,
                     platformPlayer = null,
                     onAction = { actions += it },
-                    onBack = {}
+                    onBack = onBack
                 )
             }
         }

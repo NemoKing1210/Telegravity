@@ -11,6 +11,7 @@ import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.MediaKind
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,23 +27,42 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class LibraryTab { FAVORITES, HISTORY }
+
 data class LibraryEntry(
     val chatId: Long,
     val messageId: Long,
     val title: String,
-    val progressPercent: Int? = null
+    val progressPercent: Int? = null,
+    val kind: MediaKind? = null,
+    val durationMs: Long? = null
 )
 
 data class LibraryUiState(
     val loading: Boolean = true,
+    val tab: LibraryTab = LibraryTab.FAVORITES,
     val history: List<LibraryEntry> = emptyList(),
     val favorites: List<LibraryEntry> = emptyList(),
     val error: AppError? = null
-)
+) {
+    val hasContent: Boolean
+        get() = favorites.isNotEmpty() || history.isNotEmpty()
+
+    /** A failure only takes over the screen when there is nothing cached to use instead. */
+    val blockingError: AppError?
+        get() = error?.takeUnless { hasContent }
+
+    val visibleEntries: List<LibraryEntry>
+        get() = when (tab) {
+            LibraryTab.FAVORITES -> favorites
+            LibraryTab.HISTORY -> history
+        }
+}
 
 sealed interface LibraryAction {
     data object Refresh : LibraryAction
     data object DismissError : LibraryAction
+    data class SelectTab(val tab: LibraryTab) : LibraryAction
 }
 
 @HiltViewModel
@@ -67,7 +87,8 @@ class LibraryViewModel @Inject constructor(
                 chatId = item.chatId.value,
                 messageId = item.messageId.value,
                 title = title,
-                progressPercent = (item.fraction * 100).roundToInt()
+                progressPercent = (item.fraction * 100).roundToInt(),
+                durationMs = item.durationMs.takeIf { it > 0 }
             )
         }
     }
@@ -88,6 +109,7 @@ class LibraryViewModel @Inject constructor(
     val state: StateFlow<LibraryUiState> = combine(history, favoriteEntries, local) { recent, favs, localState ->
         LibraryUiState(
             loading = localState.loading,
+            tab = localState.tab,
             history = recent,
             favorites = favs,
             error = localState.error
@@ -106,6 +128,7 @@ class LibraryViewModel @Inject constructor(
         when (action) {
             LibraryAction.Refresh -> reload()
             LibraryAction.DismissError -> local.update { it.copy(error = null) }
+            is LibraryAction.SelectTab -> local.update { it.copy(tab = action.tab) }
         }
     }
 
@@ -117,7 +140,9 @@ class LibraryViewModel @Inject constructor(
         return LibraryEntry(
             chatId = key.chatId.value,
             messageId = key.messageId.value,
-            title = titles[key.chatId.value] ?: item.caption ?: item.fileName
+            title = titles[key.chatId.value] ?: item.caption ?: item.fileName,
+            kind = item.kind,
+            durationMs = item.durationMs?.takeIf { it > 0 }
         )
     }
 
@@ -141,6 +166,7 @@ class LibraryViewModel @Inject constructor(
     private data class LocalState(
         val busy: Boolean = false,
         val loading: Boolean = true,
+        val tab: LibraryTab = LibraryTab.FAVORITES,
         val error: AppError? = null
     )
 

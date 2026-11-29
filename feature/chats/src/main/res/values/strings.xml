@@ -3,9 +3,14 @@
     <string name="chats_title">Chats</string>
     <string name="chats_empty_title">No chats to show</string>
     <string name="chats_empty_body">Channels, groups and private chats you can access will appear here.</string>
+    <string name="chats_empty_filter_title">Nothing in this filter</string>
+    <string name="chats_empty_filter_body">No chats match the selected filter right now.</string>
+    <string name="chats_show_all">Show all chats</string>
     <string name="chats_loading">Loading chats…</string>
     <string name="chats_loading_more">Loading…</string>
     <string name="chats_load_more">Load more</string>
+    <string name="chats_page_error">More chats could not be loaded.</string>
+    <string name="chats_retry_load_more">Try again</string>
     <string name="chats_refresh">Refresh</string>
     <string name="chats_retry">Try again</string>
     <string name="chats_filter_all">All</string>
@@ -18,6 +23,7 @@
     <string name="chats_kind_private">Private chat</string>
     <string name="chats_kind_saved">Saved messages</string>
     <string name="chats_kind_unknown">Chat</string>
+    <string name="chats_row_meta">%1$s · %2$s</string>
     <string name="chats_error_network">The connection to Telegram failed. Check the network or proxy and try again.</string>
     <string name="chats_error_rate_limit">Too many requests. Try again in %1$d seconds.</string>
     <string name="chats_error_configuration">Telegram access is not configured in this build.</string>

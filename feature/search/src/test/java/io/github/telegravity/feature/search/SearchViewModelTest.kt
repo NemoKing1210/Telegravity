@@ -105,6 +105,49 @@ class SearchViewModelTest {
         assertTrue(viewModel.state.value.results.isEmpty())
     }
 
+    @Test
+    fun aPendingQueryHidesThePreviousResults() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(SearchAction.QueryChanged("doc"))
+        advanceUntilIdle()
+        assertEquals(1, viewModel.state.value.results.size)
+
+        viewModel.onAction(SearchAction.QueryChanged("docu"))
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertTrue(state.searching)
+        // The rows for "doc" must not stay selectable while "docu" is pending.
+        assertTrue(state.results.isEmpty())
+    }
+
+    @Test
+    fun aSingleCharacterQueryIsFlaggedAsTooShort() = runTest {
+        chats.chats.value = listOf(chat(1, "Documentaries"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(SearchAction.QueryChanged("d"))
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.showShortHint)
+        assertFalse(state.showHint)
+        assertFalse(state.searching)
+    }
+
+    @Test
+    fun anEmptyQueryShowsTheInitialHintAndNoClearAction() = runTest {
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.showHint)
+        assertFalse(state.hasQuery)
+    }
+
     private fun viewModel() = SearchViewModel(chats)
 
     private fun TestScope.collect(viewModel: SearchViewModel) {

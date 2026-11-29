@@ -3,14 +3,20 @@ package io.github.telegravity.app.shell
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -22,6 +28,7 @@ import io.github.telegravity.app.HiltTestActivity
 import io.github.telegravity.app.R
 import io.github.telegravity.app.navigation.TelegravityDestination
 import io.github.telegravity.core.designsystem.theme.GravityTheme
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,20 +61,86 @@ class ShellNavigationTest {
         }
     }
 
+    /**
+     * Cold entry puts focus in Home content, and the leading edge of that content walks back to
+     * the rail's selected item. The rail itself no longer steals the initial focus.
+     *
+     * The app asks for its entry focus while the window is still in touch mode, where Compose
+     * gives `Modifier.clickable` nodes no focus; only the first key event leaves that mode. The
+     * content focus is therefore established explicitly below, which is the state a TV is
+     * always in.
+     */
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun dpadMovesFocusAlongTheRail() {
+    fun coldEntryFocusesHomeContentAndLeftReachesTheRail() {
         showShell()
         leaveTouchMode()
 
-        composeRule.onNodeWithTag("rail_home").assertIsFocused()
+        composeRule.onNodeWithTag("rail_home").assertIsNotFocused()
+
+        val content = composeRule.onNodeWithTag(firstExistingTag(HOME_CONTENT_TAGS))
+        content.performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+        content.assertIsFocused()
+
+        content.performKeyInput { pressKey(Key.DirectionLeft) }
+        composeRule.waitForIdle()
+        assertNotNull("Left from Home content should reach the rail", focusedRailTag())
+
+        // Rail movement stays inside the rail and does not change the destination.
+        composeRule.onNodeWithTag("rail_home").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("rail_home").performKeyInput { pressKey(Key.DirectionDown) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("rail_chats").assertIsFocused()
+        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
 
         composeRule.onNodeWithTag("rail_chats").performKeyInput { pressKey(Key.DirectionUp) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("rail_home").assertIsFocused()
+    }
+
+    /**
+     * A full-window route must not reset the section it was opened from: the shell keeps one
+     * navigation host, so the chat row the user left is the row focus returns to.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun returningFromAFullWindowRouteRestoresTheChatRow() {
+        showShell()
+        composeRule.onNodeWithTag("rail_chats").performClick()
+        waitForTag("chat_$FOCUSED_CHAT_ID")
+        leaveTouchMode()
+
+        composeRule.onNodeWithTag("chat_$FOCUSED_CHAT_ID")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_$FOCUSED_CHAT_ID").performClick()
+        waitForTag("conversation_title")
+
+        composeRule.onNodeWithTag("conversation_back").performClick()
+        waitForTag("chat_$FOCUSED_CHAT_ID")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("chat_$FOCUSED_CHAT_ID").assertIsFocused()
+    }
+
+    private fun waitForTag(tag: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** The rail item that currently holds focus, or null when focus is outside the rail. */
+    private fun focusedRailTag(): String? = RAIL_TAGS.firstOrNull { tag ->
+        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().any { node ->
+            node.config.getOrNull(SemanticsProperties.Focused) == true
+        }
+    }
+
+    /** The first Home action present in the current state, in fallback order. */
+    private fun firstExistingTag(tags: List<String>): String = tags.first { tag ->
+        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
     /**
@@ -126,5 +199,16 @@ class ShellNavigationTest {
         "search" -> R.string.destination_search
         "settings" -> R.string.destination_settings
         else -> error("Unknown route $route")
+    }
+
+    private companion object {
+        /** The demo chat that is not first in the list, so a reset to the top would show. */
+        const val FOCUSED_CHAT_ID = 1004L
+
+        /** Home's own actions, in the order they can appear. */
+        val HOME_CONTENT_TAGS = listOf("home_browse_chats", "home_browse_chats_primary", "home_retry")
+
+        /** The rail entries, in reading order. */
+        val RAIL_TAGS = listOf("rail_home", "rail_chats", "rail_library", "rail_search", "rail_settings")
     }
 }

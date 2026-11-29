@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Настройки</string>
+    <string name="settings_back">Назад</string>
     <string name="settings_account_title">Аккаунт</string>
     <string name="settings_account_unknown">Нет входа</string>
     <string name="settings_username">@%1$s</string>
@@ -16,6 +17,7 @@
     <string name="settings_proxy_mtproto">Прокси MTProto</string>
     <string name="settings_proxy_hint">Изменения сразу применяются к текущей сессии Telegram.</string>
     <string name="settings_proxy_change">Изменить прокси</string>
+    <string name="settings_proxy_scope">Прокси применяется только к подключению Telegravity к Telegram; другие приложения используют собственные сетевые настройки.</string>
     <string name="settings_proxy_host">Хост</string>
     <string name="settings_proxy_port">Порт</string>
     <string name="settings_proxy_username">Имя пользователя (необязательно)</string>
@@ -32,6 +34,8 @@
     <string name="settings_proxy_invalid_secret">Секрет MTProto должен содержать не менее 32 шестнадцатеричных символов.</string>
     <string name="settings_proxy_incomplete_credentials">Введите и имя пользователя, и пароль — или ни то, ни другое.</string>
     <string name="settings_logout">Выйти</string>
+    <string name="settings_logout_title">Выйти из аккаунта?</string>
+    <string name="settings_logout_body">Выход удаляет сессию Telegram с этого устройства. Вы можете войти снова в любой момент.</string>
     <string name="settings_logging_out">Выход…</string>
     <string name="settings_logout_confirm_body">Выход удалит локальную сессию. Скачанный кеш сохранится, пока вы его не очистите.</string>
     <string name="settings_logout_confirm">Выйти сейчас</string>
@@ -39,6 +43,8 @@
     <string name="settings_storage_title">Хранилище</string>
     <string name="settings_storage_hint">Очистка кеша удаляет скачанные медиа, которые Telegram может загрузить снова. Миниатюры и стикеры сохраняются.</string>
     <string name="settings_clear_cache">Очистить кеш</string>
+    <string name="settings_clear_cache_title">Очистить кеш?</string>
+    <string name="settings_clear_cache_body">Скачанные медиа будут удалены и загружены снова при необходимости. Сессии аккаунтов и настройки не затрагиваются.</string>
     <string name="settings_clearing_cache">Очистка кеша…</string>
     <string name="settings_clear_cache_confirm">Очистить</string>
     <string name="settings_clear_cache_cancel">Отмена</string>
@@ -61,6 +67,7 @@
     <string name="settings_accounts_add">Добавить аккаунт</string>
     <string name="settings_accounts_adding">Добавление аккаунта…</string>
     <string name="settings_accounts_remove">Удалить аккаунт</string>
+    <string name="settings_accounts_remove_title">Удалить аккаунт?</string>
     <string name="settings_accounts_removing">Удаление аккаунта…</string>
     <string name="settings_accounts_remove_confirm_body">Удаление аккаунта %1$s стирает его сессию Telegram и скачанные медиа с этого устройства. Отменить это нельзя.</string>
     <string name="settings_accounts_remove_confirm">Удалить сейчас</string>
@@ -69,4 +76,6 @@
     <string name="settings_privacy_body">Никакой аналитики, отчётов о сбоях и сторонних сервисов. Сессии Telegram, скачанные медиа и настройки хранятся в приватном хранилище приложения на этом устройстве, а журналы скрывают номера телефонов, коды, секреты прокси и содержимое сообщений.</string>
     <string name="settings_about_title">О приложении</string>
     <string name="settings_about_body">Telegravity — бесплатное приложение с открытым исходным кодом. Оно подключается напрямую к Telegram и хранит сессию на этом устройстве.</string>
+    <string name="settings_about_version">Версия %1$s</string>
+    <string name="settings_about_notices">Уведомления о сторонних компонентах перечислены в файле THIRD_PARTY_NOTICES.md в репозитории проекта.</string>
 </resources>

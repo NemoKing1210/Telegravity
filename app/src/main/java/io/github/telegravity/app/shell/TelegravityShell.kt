@@ -9,12 +9,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.telegravity.app.navigation.TelegravityDestination
 import io.github.telegravity.app.navigation.TelegravityNavHost
 import io.github.telegravity.core.designsystem.theme.GravityColors
 
+/**
+ * The shell decides the presentation from the route that is actually on the back stack.
+ * Top-level destinations show the labeled rail; the conversation and the player take the full
+ * window so video and long message text are never squeezed. Back on a top-level section returns
+ * to Home; inside a full-width route the navigation host pops the detail first.
+ */
 @Composable
 fun TelegravityShell(
     navController: NavHostController,
@@ -23,30 +31,39 @@ fun TelegravityShell(
     modifier: Modifier = Modifier,
     demoMode: Boolean = false
 ) {
-    BackHandler(enabled = currentDestination != TelegravityDestination.Home) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route
+    val mode = ShellPolicy.modeFor(route)
+
+    BackHandler(enabled = mode == ShellMode.RAIL && currentDestination != TelegravityDestination.Home) {
         navController.navigate(TelegravityDestination.Home.route) {
             popUpTo(TelegravityDestination.Home.route) { inclusive = false }
             launchSingleTop = true
         }
     }
 
+    // One navigation host for both modes: swapping the host at a second call site would dispose
+    // it together with every destination's saved list, scroll and focus state, and returning from
+    // a full-window route would land on the first row instead of the one the user left.
     Row(
         modifier = modifier
             .fillMaxSize()
             .background(GravityColors.Background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        NavigationRail(
-            currentDestination = currentDestination,
-            demoMode = demoMode,
-            onDestinationSelected = { destination ->
-                navController.navigate(destination.route) {
-                    popUpTo(TelegravityDestination.Home.route) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
+        if (mode == ShellMode.RAIL) {
+            NavigationRail(
+                currentDestination = currentDestination,
+                demoMode = demoMode,
+                onDestinationSelected = { destination ->
+                    navController.navigate(destination.route) {
+                        popUpTo(TelegravityDestination.Home.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
-            }
-        )
+            )
+        }
         TelegravityNavHost(
             navController = navController,
             onSignedOut = onSignedOut,

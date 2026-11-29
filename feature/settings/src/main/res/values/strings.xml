@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
     <string name="settings_account_title">Account</string>
     <string name="settings_account_unknown">Not signed in</string>
     <string name="settings_username">@%1$s</string>
@@ -16,6 +17,7 @@
     <string name="settings_proxy_mtproto">MTProto proxy</string>
     <string name="settings_proxy_hint">Changes apply to the running Telegram session immediately.</string>
     <string name="settings_proxy_change">Change proxy</string>
+    <string name="settings_proxy_scope">The proxy applies to the Telegram connection only; other apps keep their own network settings.</string>
     <string name="settings_proxy_host">Host</string>
     <string name="settings_proxy_port">Port</string>
     <string name="settings_proxy_username">Username (optional)</string>
@@ -32,6 +34,8 @@
     <string name="settings_proxy_invalid_secret">The MTProto secret must be at least 32 hexadecimal characters.</string>
     <string name="settings_proxy_incomplete_credentials">Enter both the username and the password, or neither.</string>
     <string name="settings_logout">Log out</string>
+    <string name="settings_logout_title">Sign out?</string>
+    <string name="settings_logout_body">Signing out removes the Telegram session from this device. You can sign in again at any time.</string>
     <string name="settings_logging_out">Logging out…</string>
     <string name="settings_logout_confirm_body">Signing out removes the local session. Downloaded cache is kept unless you clear it.</string>
     <string name="settings_logout_confirm">Log out now</string>
@@ -39,6 +43,8 @@
     <string name="settings_storage_title">Storage</string>
     <string name="settings_storage_hint">Clearing the cache removes downloaded media that Telegram can download again. Thumbnails and stickers are kept.</string>
     <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_title">Clear the cache?</string>
+    <string name="settings_clear_cache_body">Cached media is removed and downloaded again when needed. Account sessions and settings are not affected.</string>
     <string name="settings_clearing_cache">Clearing cache…</string>
     <string name="settings_clear_cache_confirm">Clear now</string>
     <string name="settings_clear_cache_cancel">Cancel</string>
@@ -63,6 +69,7 @@
     <string name="settings_accounts_add">Add account</string>
     <string name="settings_accounts_adding">Adding account…</string>
     <string name="settings_accounts_remove">Remove account</string>
+    <string name="settings_accounts_remove_title">Remove the account?</string>
     <string name="settings_accounts_removing">Removing account…</string>
     <string name="settings_accounts_remove_confirm_body">Removing account %1$s deletes its Telegram session and downloaded media from this device. This cannot be undone.</string>
     <string name="settings_accounts_remove_confirm">Remove now</string>
@@ -71,4 +78,6 @@
     <string name="settings_privacy_body">No analytics, crash reporting or third-party services. Telegram sessions, downloaded media and preferences stay in app-private storage on this device, and logs redact phone numbers, codes, proxy secrets and message content.</string>
     <string name="settings_about_title">About</string>
     <string name="settings_about_body">Telegravity is free and open source. It connects to Telegram directly and keeps your session on this device.</string>
+    <string name="settings_about_version">Version %1$s</string>
+    <string name="settings_about_notices">Third-party notices are listed in THIRD_PARTY_NOTICES.md in the project repository.</string>
 </resources>

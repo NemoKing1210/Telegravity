@@ -63,15 +63,23 @@ data class PlayerUiState(
     val tracksVisible: Boolean = false,
     val speed: Float = 1f,
     val scale: PlayerScale = PlayerScale.FIT,
+    val speedOptions: List<Float> = PLAYER_SPEED_STEPS,
     val resumePrompt: ResumePrompt? = null
 ) {
     val hasTracks: Boolean
         get() = audioTracks.size > 1 || textTracks.isNotEmpty()
+
+    /** Without a known duration there is no honest timeline target or absolute seek. */
+    val isSeekable: Boolean
+        get() = durationMs > 0L
 }
 
 sealed interface PlayerAction {
     data object TogglePlay : PlayerAction
     data class SeekBy(val deltaMs: Long) : PlayerAction
+
+    /** Commits the timeline's absolute target; the presentation layer owns the pending value. */
+    data class SeekTo(val positionMs: Long) : PlayerAction
     data object Retry : PlayerAction
     data object SaveProgress : PlayerAction
     data object ToggleFavorite : PlayerAction
@@ -83,6 +91,10 @@ sealed interface PlayerAction {
     /** Steps to the next playback speed; the list wraps so a remote can cycle it. */
     data object CycleSpeed : PlayerAction
     data object CycleScale : PlayerAction
+
+    /** Direct choices used by the speed and aspect panels. */
+    data class SelectSpeed(val speed: Float) : PlayerAction
+    data class SelectScale(val scale: PlayerScale) : PlayerAction
 
     /** Accepts the saved position shown in [ResumePrompt]. */
     data object ResumeSaved : PlayerAction
@@ -136,6 +148,7 @@ class PlayerViewModel @Inject constructor(
         when (action) {
             PlayerAction.TogglePlay -> togglePlay()
             is PlayerAction.SeekBy -> seekBy(action.deltaMs)
+            is PlayerAction.SeekTo -> seekTo(action.positionMs)
             PlayerAction.Retry -> {
                 // A retry is not a fresh start, so it never asks about the saved position again.
                 resumePromptHandled = true
@@ -148,6 +161,8 @@ class PlayerViewModel @Inject constructor(
             is PlayerAction.SelectAudioTrack -> selectTrack(PlaybackTrackKind.AUDIO, action.id)
             is PlayerAction.SelectTextTrack -> selectTrack(PlaybackTrackKind.TEXT, action.id)
             PlayerAction.CycleSpeed, PlayerAction.CycleScale -> cycle(action)
+            is PlayerAction.SelectSpeed -> selectSpeed(action.speed)
+            is PlayerAction.SelectScale -> _state.update { it.copy(scale = action.scale) }
             PlayerAction.ResumeSaved -> resolveResume(resume = true)
             PlayerAction.StartOver -> resolveResume(resume = false)
         }
@@ -226,7 +241,12 @@ class PlayerViewModel @Inject constructor(
         if (prompt != null) {
             created.pause()
         }
-        watchFavorite(mediaKey)
+        favoriteWatcher?.cancel()
+        favoriteWatcher = viewModelScope.launch {
+            favorites.isFavorite(mediaKey).collect { favorite ->
+                _state.update { it.copy(isFavorite = favorite) }
+            }
+        }
         startTicker(item)
     }
 
@@ -301,15 +321,6 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun watchFavorite(mediaKey: MediaKey) {
-        favoriteWatcher?.cancel()
-        favoriteWatcher = viewModelScope.launch {
-            favorites.isFavorite(mediaKey).collect { favorite ->
-                _state.update { it.copy(isFavorite = favorite) }
-            }
-        }
-    }
-
     private fun toggleFavorite() {
         val mediaKey = key ?: return
         val target = !_state.value.isFavorite
@@ -370,7 +381,9 @@ class PlayerViewModel @Inject constructor(
         when (action) {
             PlayerAction.CycleSpeed -> {
                 val current = _state.value.speed
-                val next = SPEED_STEPS[(SPEED_STEPS.indexOf(current) + 1).mod(SPEED_STEPS.size)]
+                val next = PLAYER_SPEED_STEPS[
+                    (PLAYER_SPEED_STEPS.indexOf(current) + 1).mod(PLAYER_SPEED_STEPS.size)
+                ]
                 _state.update { it.copy(speed = next) }
                 engine?.setSpeed(next)
             }
@@ -398,6 +411,28 @@ class PlayerViewModel @Inject constructor(
         val target = (current.positionMs + deltaMs).coerceIn(0L, upper)
         current.seekTo(target)
         _state.update { it.copy(positionMs = target) }
+    }
+
+    /** Commits the absolute position chosen on the timeline, clamped to the known duration. */
+    private fun seekTo(positionMs: Long) {
+        val current = engine ?: return
+        val duration = current.durationMs.takeIf { it > 0L } ?: _state.value.durationMs
+        val target = if (duration > 0L) {
+            positionMs.coerceIn(0L, duration)
+        } else {
+            positionMs.coerceAtLeast(0L)
+        }
+        current.seekTo(target)
+        _state.update { it.copy(positionMs = target) }
+    }
+
+    /** Direct speed selection; values outside the supported set are ignored. */
+    private fun selectSpeed(speed: Float) {
+        if (speed !in PLAYER_SPEED_STEPS) {
+            return
+        }
+        _state.update { it.copy(speed = speed) }
+        engine?.setSpeed(speed)
     }
 
     private suspend fun save(force: Boolean) {
@@ -440,13 +475,16 @@ class PlayerViewModel @Inject constructor(
         engine = null
     }
 
-    private fun MediaKind.isPlayable(): Boolean = this == MediaKind.VIDEO || this == MediaKind.AUDIO
-
     private companion object {
         const val TICK_MS = 500L
         const val SAVE_INTERVAL_MS = 5_000L
         const val FALLBACK_TIMEOUT_MS = 10 * 60_000L
         const val FILE_TIMEOUT_MS = 2 * 60_000L
-        val SPEED_STEPS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     }
 }
+
+/** Video and audio are playable; photos and documents are handed to the platform instead. */
+internal fun MediaKind.isPlayable(): Boolean = this == MediaKind.VIDEO || this == MediaKind.AUDIO
+
+/** The supported playback speeds, shared by cycling and the explicit speed panel. */
+val PLAYER_SPEED_STEPS: List<Float> = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

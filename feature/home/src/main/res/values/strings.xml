@@ -3,9 +3,16 @@
     <string name="home_title">Home</string>
     <string name="home_continue_title">Continue watching</string>
     <string name="home_progress">%1$d%% watched</string>
+    <string name="home_position_time">%1$s / %2$s</string>
     <string name="home_loading">Loading your library…</string>
+    <string name="home_refreshing">Refreshing…</string>
     <string name="home_error">The home screen could not be loaded.</string>
+    <string name="home_error_cached">Could not refresh. Showing your saved progress.</string>
     <string name="home_retry">Try again</string>
     <string name="home_empty_title">Nothing to continue yet</string>
     <string name="home_empty_body">Open a chat and play a video. Your progress will appear here.</string>
+    <string name="home_browse_chats">Browse chats</string>
+    <string name="home_browse_chats_hint">Find channels and videos in your chats.</string>
+    <string name="home_play">Play</string>
+    <string name="home_media_video">Video</string>
 </resources>

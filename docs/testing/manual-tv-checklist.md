@@ -28,11 +28,32 @@ screenshots and result tables must not be committed.
 - [ ] Back from a top-level destination exits or returns Home as designed.
 - [ ] No focus traps or lost focus after async list changes.
 - [ ] Play/Pause and media keys reach the MediaSession and control playback.
-- [ ] Speed cycles 0.5×–2× and frame mode cycles fit/fill/zoom without losing audio sync.
+- [ ] The welcome screen opens with focus on Sign in with QR, and phone sign-in and proxy setup
+      stay reachable while a QR code is waiting for confirmation.
 - [ ] Player controls retreat after a few seconds of uninterrupted playback, any remote press
       brings them back with focus on play/pause, and Back still leaves the player.
+- [ ] Down from the transport row reaches Favorite, Tracks, Speed and Aspect; each launcher
+      opens its panel, a choice applies immediately, and Back closes the panel before the player.
+- [ ] Left/Right on the timeline adjusts the target, OK commits it, and Back cancels an
+      uncommitted target instead of leaving the player. Media without a known duration shows no
+      seek target.
+- [ ] After OK the timeline follows playback again (no frozen time label) and the overlay resumes
+      hiding on its own.
+- [ ] The visible Back control on the player and on a conversation does exactly what remote Back
+      does: a pending seek, an open panel, open message details or open search close first.
+- [ ] Speed options 0.5×–2× and frame modes fit/fill/zoom apply without losing audio sync.
 - [ ] A saved position asks "Resume from …" or "Start over"; both start playback and the
       progress is recorded either way.
+- [ ] Library tabs switch between Favorites and History with focus on the active tab, and each
+      empty tab offers its own destination (Browse chats, Open Home).
+- [ ] Search focuses the query field on open, explains a one-character query, and never leaves a
+      previous result selectable while a new query is pending.
+- [ ] Opening message details lands focus inside them, a long message scrolls with Up/Down, and
+      Up at the top returns to the details controls instead of trapping focus.
+- [ ] Back from a conversation opened through Search returns to that result row, not the query
+      field, and Library returns to the tile that was open.
+- [ ] Settings opens on Accounts, Up/Down only moves focus between categories, OK enters the
+      detail, and Back leaves a compact detail before the screen.
 - [ ] Long labels in English and Russian do not clip at 720p/1080p/4K.
 - [ ] Large system font setting keeps essential labels readable.
 - [ ] TalkBack announces every card and control with a meaningful label.

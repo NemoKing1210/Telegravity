@@ -15,26 +15,39 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** Speed and frame mode are remote-only controls, so they must dispatch from the controls row. */
+/** Speed and frame mode are remote-only controls, so they must dispatch from the options row. */
 class PlayerSpeedScaleTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun speedAndScaleControlsDispatchTheirCycleActions() {
+    fun theSpeedLauncherShowsItsValueAndDispatchesTheChosenSpeed() {
         val actions = mutableListOf<PlayerAction>()
         show(PlayerUiState(loading = false, media = video(), speed = 1.5f, scale = PlayerScale.FILL), actions)
 
         composeRule.onNodeWithTag("player_speed").assertIsDisplayed().performClick()
-        assertEquals(PlayerAction.CycleSpeed, actions.last())
+        composeRule.onNodeWithTag("player_speed_title").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("player_scale").assertIsDisplayed().performClick()
-        assertEquals(PlayerAction.CycleScale, actions.last())
+        composeRule.onNodeWithTag("player_speed_option_0.75").performClick()
+        assertEquals(PlayerAction.SelectSpeed(0.75f), actions.last())
+        composeRule.onNodeWithTag("player_speed_title").assertDoesNotExist()
     }
 
     @Test
-    fun theControlsAreHiddenWhenNothingIsPlayable() {
+    fun theAspectLauncherDispatchesTheChosenScale() {
+        val actions = mutableListOf<PlayerAction>()
+        show(PlayerUiState(loading = false, media = video(), speed = 1f, scale = PlayerScale.FILL), actions)
+
+        composeRule.onNodeWithTag("player_scale").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("player_scale_title").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("player_scale_option_zoom").performClick()
+        assertEquals(PlayerAction.SelectScale(PlayerScale.ZOOM), actions.last())
+    }
+
+    @Test
+    fun theOptionsAreHiddenWhenNothingIsPlayable() {
         show(PlayerUiState(loading = false), mutableListOf())
 
         composeRule.onNodeWithTag("player_speed").assertDoesNotExist()

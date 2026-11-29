@@ -98,7 +98,7 @@ class ChatsViewModelTest {
     }
 
     @Test
-    fun loadMoreFailureKeepsExistingChatsAndShowsError() = runTest {
+    fun loadMoreFailureKeepsExistingChatsAndReportsItAtTheListEdge() = runTest {
         val repository = FakeChatRepository()
         repository.chats.value = listOf(chat(1, "News"))
         repository.loadMoreResult = Outcome.Failure(AppError.RateLimit(30))
@@ -112,7 +112,22 @@ class ChatsViewModelTest {
         val state = viewModel.state.value
         assertEquals(1, state.chats.size)
         assertFalse(state.endReached)
-        assertTrue(state.error is AppError.RateLimit)
+        assertTrue(state.pageError is AppError.RateLimit)
+        // A page failure is not a blocking failure: the rows stay usable.
+        assertEquals(null, state.blockingError)
+    }
+
+    @Test
+    fun aBlockingRefreshFailureWithNoCachedRowsExposesTheRetryState() = runTest {
+        val repository = FakeChatRepository()
+        repository.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.hasChats)
+        assertTrue(state.blockingError is AppError.Network)
     }
 
     @Test

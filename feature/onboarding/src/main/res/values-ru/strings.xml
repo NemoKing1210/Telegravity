@@ -36,7 +36,10 @@
     <string name="onboarding_qr_title">Отсканируйте код</string>
     <string name="onboarding_qr_body">Откройте Telegram на телефоне, перейдите в Настройки → Устройства → Подключить устройство и отсканируйте этот код.</string>
     <string name="onboarding_qr_waiting">Ожидание подтверждения…</string>
+    <string name="onboarding_qr_unavailable">Не удалось показать код входа. Выберите «Войти по QR-коду» ещё раз.</string>
     <string name="onboarding_qr_content_description">QR-код для входа в Telegram</string>
+    <string name="onboarding_qr_placeholder">Выберите «Войти по QR-коду», чтобы создать код на этом устройстве.</string>
+    <string name="onboarding_qr_alternative">Не получается отсканировать? Войдите по номеру телефона или сначала настройте прокси, если Telegram недоступен.</string>
 
     <string name="onboarding_proxy_title">Прокси</string>
     <string name="onboarding_proxy_direct">Прямое подключение</string>

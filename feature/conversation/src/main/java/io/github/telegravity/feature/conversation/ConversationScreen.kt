@@ -1,6 +1,11 @@
 package io.github.telegravity.feature.conversation
 
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,35 +13,65 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
+import io.github.telegravity.core.designsystem.component.GravityChip
+import io.github.telegravity.core.designsystem.component.GravityFocusMemory
+import io.github.telegravity.core.designsystem.component.GravityMediaTile
+import io.github.telegravity.core.designsystem.component.GravityStatePane
+import io.github.telegravity.core.designsystem.component.GravityStatusTone
+import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
+import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
+import io.github.telegravity.core.model.ChatKind
 import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageSummary
+import kotlinx.coroutines.launch
 
 @Composable
 fun ConversationScreen(
@@ -63,15 +98,29 @@ fun ConversationContent(
     onOpenMedia: (MediaKey) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val metrics = currentGravityMetrics(railVisible = false)
+    // Back unwinds the innermost layer first: details, then search, then the route itself.
+    val layerOpen = state.selectedMessageId != null || state.searchActive
+    BackHandler(enabled = layerOpen) {
+        if (state.selectedMessageId != null) {
+            onAction(ConversationAction.CloseDetails)
+        } else {
+            onAction(ConversationAction.CloseSearch)
+        }
+    }
+    BackHandler(enabled = !layerOpen) { onBack() }
+    // Hoisted above the tab content so closing details can restore the row the user left; the
+    // timeline and the media grid are disposed while details are open.
+    val focusMemory = rememberGravityFocusMemory()
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                horizontal = GravityDimens.contentHorizontalPadding,
-                vertical = GravitySpacing.xl
+                horizontal = metrics.contentHorizontalPadding,
+                vertical = metrics.contentVerticalPadding
             )
     ) {
-        Header(state = state, onAction = onAction, onBack = onBack)
+        Header(state = state, onAction = onAction)
         Spacer(Modifier.height(GravitySpacing.lg))
         val selected = state.selectedMessage
         when {
@@ -81,17 +130,24 @@ fun ConversationContent(
                 onOpenMedia = onOpenMedia
             )
             state.searchActive -> SearchPanel(state, onAction)
-            state.loading -> StatusText(
-                text = stringResource(R.string.conversation_loading),
-                tag = "conversation_loading"
+            state.loading && state.messages.isEmpty() -> GravityStatePane(
+                title = stringResource(R.string.conversation_loading),
+                modifier = Modifier.testTag("conversation_loading")
             )
-            state.error != null -> ErrorPane(onRetry = { onAction(ConversationAction.Refresh) })
+            state.error != null && state.messages.isEmpty() -> GravityStatePane(
+                title = stringResource(R.string.conversation_error),
+                modifier = Modifier.testTag("conversation_error"),
+                tone = GravityStatusTone.ERROR,
+                actionLabel = stringResource(R.string.conversation_retry),
+                onAction = { onAction(ConversationAction.Refresh) },
+                actionModifier = Modifier.testTag("conversation_retry")
+            )
             else -> {
                 TabRow(selected = state.tab, onAction = onAction)
                 Spacer(Modifier.height(GravitySpacing.md))
                 when (state.tab) {
-                    ConversationTab.MESSAGES -> MessageTimeline(state, onAction, onOpenMedia)
-                    ConversationTab.MEDIA -> MediaGrid(state, onOpenMedia)
+                    ConversationTab.MESSAGES -> MessageTimeline(state, onAction, focusMemory)
+                    ConversationTab.MEDIA -> MediaGrid(state, onOpenMedia, focusMemory)
                 }
             }
         }
@@ -99,26 +155,49 @@ fun ConversationContent(
 }
 
 @Composable
-private fun Header(state: ConversationUiState, onAction: (ConversationAction) -> Unit, onBack: () -> Unit) {
+private fun Header(state: ConversationUiState, onAction: (ConversationAction) -> Unit) {
+    // The visible Back control runs the same layered Back as the remote, so an open details or
+    // search layer closes before the conversation is left.
+    val backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GravityCard(onClick = onBack, modifier = Modifier.testTag("conversation_back")) {
-            Text(
-                text = stringResource(R.string.conversation_back),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
-            )
+        GravityCard(
+            onClick = { backDispatcher.onBackPressed() },
+            modifier = Modifier.testTag("conversation_back")
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(DsR.drawable.gravity_ic_back),
+                    contentDescription = null,
+                    tint = GravityColors.TextPrimary,
+                    modifier = Modifier.width(GravityDimens.iconSize)
+                )
+                Spacer(Modifier.width(GravitySpacing.sm))
+                Text(
+                    text = stringResource(R.string.conversation_back),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GravityColors.TextPrimary
+                )
+            }
         }
         Spacer(Modifier.width(GravitySpacing.md))
-        Text(
-            text = state.title ?: stringResource(R.string.conversation_fallback_title),
-            modifier = Modifier
-                .weight(1f)
-                .testTag("conversation_title"),
-            style = MaterialTheme.typography.headlineLarge,
-            color = GravityColors.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = state.title ?: stringResource(R.string.conversation_fallback_title),
+                modifier = Modifier.testTag("conversation_title"),
+                style = MaterialTheme.typography.headlineLarge,
+                color = GravityColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            state.chat?.let { chat ->
+                Text(
+                    text = stringResource(chat.kind.labelRes()),
+                    modifier = Modifier.testTag("conversation_type"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.TextSecondary
+                )
+            }
+        }
         GravityCard(
             onClick = {
                 onAction(
@@ -127,79 +206,108 @@ private fun Header(state: ConversationUiState, onAction: (ConversationAction) ->
             },
             modifier = Modifier.testTag("conversation_search_toggle")
         ) {
-            Text(
-                text = stringResource(
-                    if (state.searchActive) R.string.conversation_search_close else R.string.conversation_search
-                ),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (state.searchActive) GravityColors.Accent else GravityColors.TextPrimary
-            )
-        }
-        Spacer(Modifier.width(GravitySpacing.sm))
-        GravityCard(
-            onClick = { onAction(ConversationAction.Refresh) },
-            modifier = Modifier.testTag("conversation_refresh")
-        ) {
-            Text(
-                text = stringResource(R.string.conversation_refresh),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(DsR.drawable.gravity_ic_search),
+                    contentDescription = null,
+                    tint = if (state.searchActive) GravityColors.Accent else GravityColors.TextPrimary,
+                    modifier = Modifier.width(GravityDimens.iconSize)
+                )
+                Spacer(Modifier.width(GravitySpacing.sm))
+                Text(
+                    text = stringResource(
+                        if (state.searchActive) {
+                            R.string.conversation_search_close
+                        } else {
+                            R.string.conversation_search
+                        }
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (state.searchActive) GravityColors.Accent else GravityColors.TextPrimary
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun TabRow(selected: ConversationTab, onAction: (ConversationAction) -> Unit) {
+    val messagesFocus = remember { FocusRequester() }
+    val mediaFocus = remember { FocusRequester() }
+    LaunchedEffect(selected) {
+        runCatching {
+            if (selected == ConversationTab.MESSAGES) {
+                messagesFocus.requestFocus()
+            } else {
+                mediaFocus.requestFocus()
+            }
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        Tab(
+        GravityChip(
             label = stringResource(R.string.conversation_tab_messages),
-            active = selected == ConversationTab.MESSAGES,
-            tag = "conversation_tab_messages",
-            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MESSAGES)) }
+            selected = selected == ConversationTab.MESSAGES,
+            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MESSAGES)) },
+            modifier = Modifier
+                .focusRequester(messagesFocus)
+                .testTag("conversation_tab_messages")
         )
-        Tab(
+        GravityChip(
             label = stringResource(R.string.conversation_tab_media),
-            active = selected == ConversationTab.MEDIA,
-            tag = "conversation_tab_media",
-            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MEDIA)) }
+            selected = selected == ConversationTab.MEDIA,
+            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MEDIA)) },
+            modifier = Modifier
+                .focusRequester(mediaFocus)
+                .testTag("conversation_tab_media")
         )
     }
 }
 
-@Composable
-private fun Tab(label: String, active: Boolean, tag: String, onClick: () -> Unit) {
-    GravityCard(onClick = onClick, modifier = Modifier.testTag(tag)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (active) GravityColors.Accent else GravityColors.TextSecondary
-        )
-    }
-}
-
+/**
+ * Timeline rows carry the sender/date, a short excerpt and a media indicator. A row has one
+ * focusable action that opens the details view, where media actions are labeled explicitly.
+ */
 @Composable
 private fun MessageTimeline(
     state: ConversationUiState,
     onAction: (ConversationAction) -> Unit,
-    onOpenMedia: (MediaKey) -> Unit
+    focusMemory: GravityFocusMemory
 ) {
     if (state.messages.isEmpty()) {
-        StatusText(text = stringResource(R.string.conversation_empty), tag = "conversation_empty")
+        GravityStatePane(
+            title = stringResource(R.string.conversation_empty),
+            modifier = Modifier.testTag("conversation_empty")
+        )
         return
     }
+    val listState = rememberLazyListState()
+    val ids = state.messages.map { it.id.value }
+    var restored by remember { mutableStateOf(false) }
+    // Entry focus belongs to the tab row; the timeline only takes it back when the user returns
+    // to a row they had already focused, for example after closing the details view.
+    LaunchedEffect(ids) {
+        if (!restored && ids.isNotEmpty()) {
+            restored = true
+            if (focusMemory.key in ids) {
+                focusMemory.restore(listState, ids)
+            }
+        }
+    }
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("conversation_timeline"),
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
     ) {
-        items(items = state.messages, key = { it.id.value }) { message ->
+        itemsIndexed(items = state.messages, key = { _, message -> message.id.value }) { _, message ->
             MessageRow(
                 message = message,
                 onSelect = { onAction(ConversationAction.SelectMessage(message.id)) },
-                onOpenMedia = onOpenMedia
+                modifier = Modifier
+                    .then(focusMemory.focused(message.id.value))
+                    .testTag("message_details_${message.id.value}")
             )
         }
         if (!state.endReached) {
@@ -226,74 +334,49 @@ private fun MessageTimeline(
 }
 
 @Composable
-private fun MessageRow(message: MessageSummary, onSelect: () -> Unit, onOpenMedia: (MediaKey) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("message_${message.id.value}"),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
+private fun MessageRow(message: MessageSummary, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+    GravityCard(
+        onClick = onSelect,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            message.senderName?.let { sender ->
+        Column(modifier = Modifier.testTag("message_${message.id.value}")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                message.senderName?.let { sender ->
+                    Text(
+                        text = sender,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = GravityColors.Accent
+                    )
+                    Spacer(Modifier.width(GravitySpacing.sm))
+                }
                 Text(
-                    text = sender,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.Accent
+                    text = relativeTime(message.dateEpochMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.TextSecondary
                 )
-                Spacer(Modifier.width(GravitySpacing.sm))
+                if (message.media.isNotEmpty()) {
+                    Spacer(Modifier.width(GravitySpacing.sm))
+                    Icon(
+                        painter = painterResource(message.media.first().kind.iconRes()),
+                        contentDescription = null,
+                        tint = GravityColors.TextSecondary,
+                        modifier = Modifier.width(GravitySpacing.md)
+                    )
+                }
             }
+            Spacer(Modifier.height(GravitySpacing.xs))
             Text(
-                text = relativeTime(message.dateEpochMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = GravityColors.TextSecondary
-            )
-        }
-        GravityCard(onClick = onSelect, modifier = Modifier.testTag("message_details_${message.id.value}")) {
-            Text(
-                text = message.text ?: stringResource(R.string.conversation_message_details),
+                text = message.text ?: message.media.firstOrNull()?.let { mediaKindLabel(it.kind) }
+                    ?: stringResource(R.string.conversation_message_fallback),
                 style = MaterialTheme.typography.bodyLarge,
                 color = GravityColors.TextPrimary,
                 maxLines = MAX_PREVIEW_LINES,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-        message.media.forEach { media ->
-            MediaCard(media = media, onClick = { onOpenMedia(media.key) })
-        }
-    }
-}
-
-@Composable
-private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Unit) {
-    val media = state.mediaMessages.flatMap { it.media }
-    if (media.isEmpty()) {
-        StatusText(text = stringResource(R.string.conversation_media_empty), tag = "conversation_media_empty")
-        return
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(MEDIA_GRID_COLUMNS),
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("conversation_media_grid"),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.md),
-        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)
-    ) {
-        itemsIndexed(items = media, key = { index, item -> "${item.key.messageId.value}_$index" }) { index, item ->
-            GravityCard(
-                onClick = { onOpenMedia(item.key) },
-                modifier = Modifier.testTag("media_grid_${item.key.messageId.value}_$index")
-            ) {
+            if (message.isEdited) {
                 Text(
-                    text = item.caption ?: item.fileName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = GravityColors.TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(GravitySpacing.xs))
-                Text(
-                    text = mediaDescription(item),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = stringResource(R.string.conversation_message_edited),
+                    style = MaterialTheme.typography.labelSmall,
                     color = GravityColors.TextSecondary
                 )
             }
@@ -302,51 +385,223 @@ private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Uni
 }
 
 @Composable
-private fun MessageDetails(message: MessageSummary, onClose: () -> Unit, onOpenMedia: (MediaKey) -> Unit) {
-    Column(
+private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Unit, focusMemory: GravityFocusMemory) {
+    val metrics = currentGravityMetrics(railVisible = false)
+    val media = state.mediaMessages.flatMap { it.media }
+    if (media.isEmpty()) {
+        GravityStatePane(
+            title = stringResource(R.string.conversation_media_empty),
+            modifier = Modifier.testTag("conversation_media_empty")
+        )
+        return
+    }
+    val gridState = rememberLazyGridState()
+    val keys = media.mapIndexed { index, item -> mediaGridKey(item, index) }
+    var restored by remember { mutableStateOf(false) }
+    // Same rule as the timeline: the tab owns entry focus, the grid only restores a known tile.
+    LaunchedEffect(keys) {
+        if (!restored && keys.isNotEmpty()) {
+            restored = true
+            if (focusMemory.key in keys) {
+                focusMemory.restore(gridState, keys)
+            }
+        }
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(metrics.mediaColumns),
+        state = gridState,
         modifier = Modifier
             .fillMaxSize()
-            .testTag("conversation_details")
-            .verticalScroll(rememberScrollState()),
+            .testTag("conversation_media_grid"),
+        verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
+        horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter)
+    ) {
+        itemsIndexed(items = media, key = { index, item -> "${item.key.messageId.value}_$index" }) { index, item ->
+            GravityMediaTile(
+                title = item.caption ?: item.fileName,
+                onClick = { onOpenMedia(item.key) },
+                modifier = Modifier
+                    .then(focusMemory.focused(mediaGridKey(item, index)))
+                    .testTag("media_grid_${item.key.messageId.value}_$index"),
+                supportingText = mediaKindLabel(item.kind),
+                badge = item.durationMs?.takeIf { it > 0 }?.let { DateUtils.formatElapsedTime(it / 1000L) },
+                iconRes = item.kind.iconRes()
+            )
+        }
+    }
+}
+
+/** Focus memory needs one stable number per tile; the tag carries the readable form. */
+private fun mediaGridKey(item: MediaItem, index: Int): Long = item.key.messageId.value * MEDIA_KEY_FACTOR + index
+
+/**
+ * Details keep the sender/time, a remote-reachable scroll area for long text, and one clearly
+ * labeled action per media item. Protected or unavailable items simply offer no action.
+ */
+@Composable
+private fun MessageDetails(message: MessageSummary, onClose: () -> Unit, onOpenMedia: (MediaKey) -> Unit) {
+    val listState = rememberLazyListState()
+    val headerFocus = remember { FocusRequester() }
+    // Details replace the timeline, so they take the focus the timeline just gave up.
+    LaunchedEffect(message.id) {
+        withFrameNanos { }
+        runCatching { headerFocus.requestFocus() }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("conversation_details"),
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.conversation_details_title),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("conversation_details_title"),
-                style = MaterialTheme.typography.headlineLarge,
-                color = GravityColors.TextPrimary
-            )
-            GravityCard(
-                onClick = onClose,
-                modifier = Modifier.testTag("conversation_details_close")
-            ) {
-                Text(
-                    text = stringResource(R.string.conversation_details_close),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
+        item(key = "header") {
+            DetailsHeader(onClose = onClose, focusRequester = headerFocus)
+        }
+        message.senderName?.let { sender ->
+            item(key = "sender") {
+                DetailLine(
+                    text = stringResource(R.string.conversation_details_sender, sender),
+                    tag = "conversation_details_sender"
                 )
             }
         }
-        message.senderName?.let { sender ->
-            DetailLine(stringResource(R.string.conversation_details_sender, sender), "conversation_details_sender")
+        item(key = "date") {
+            DetailLine(
+                text = stringResource(
+                    R.string.conversation_details_date,
+                    absoluteTime(message.dateEpochMs)
+                ),
+                tag = "conversation_details_date"
+            )
         }
-        DetailLine(
-            text = stringResource(R.string.conversation_details_date, absoluteTime(message.dateEpochMs)),
-            tag = "conversation_details_date"
-        )
         message.text?.let { text ->
+            item(key = "text") {
+                ScrollableText(text = text, tag = "conversation_details_text")
+            }
+        }
+        message.media.forEachIndexed { index, media ->
+            item(key = "media_$index") {
+                MediaAction(
+                    media = media,
+                    onClick = { onOpenMedia(media.key) },
+                    modifier = Modifier.testTag("conversation_details_media_$index")
+                )
+            }
+        }
+        if (message.isEdited) {
+            item(key = "edited") {
+                DetailLine(
+                    text = stringResource(R.string.conversation_message_edited),
+                    tag = "conversation_details_edited"
+                )
+            }
+        }
+        if (message.isDeleted) {
+            item(key = "deleted") {
+                DetailLine(
+                    text = stringResource(R.string.conversation_message_deleted),
+                    tag = "conversation_details_deleted"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailsHeader(onClose: () -> Unit, focusRequester: FocusRequester) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.conversation_details_title),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("conversation_details_title"),
+            style = MaterialTheme.typography.headlineLarge,
+            color = GravityColors.TextPrimary
+        )
+        GravityCard(
+            onClick = onClose,
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .testTag("conversation_details_close")
+        ) {
             Text(
-                text = text,
-                modifier = Modifier.testTag("conversation_details_text"),
-                style = MaterialTheme.typography.bodyLarge,
+                text = stringResource(R.string.conversation_details_close),
+                style = MaterialTheme.typography.labelLarge,
                 color = GravityColors.TextPrimary
             )
         }
-        message.media.forEach { media ->
-            MediaCard(media = media, onClick = { onOpenMedia(media.key) })
+    }
+}
+
+/**
+ * Long text scrolls with the remote. Text that fits is decoration and stays out of the focus
+ * order; at either end of the scroll range Up/Down fall through so focus can always leave.
+ */
+@Composable
+private fun ScrollableText(text: String, tag: String) {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    val scrollable = scrollState.canScrollBackward || scrollState.canScrollForward
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = MAX_DETAILS_TEXT_HEIGHT)
+            // Staying focusable while focused keeps the focus owner alive when the text reaches
+            // its end inside the same gesture.
+            .onFocusChanged { focused = it.isFocused }
+            .focusable(scrollable || focused)
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    return@onKeyEvent false
+                }
+                val delta = when (event.key) {
+                    Key.DirectionDown -> if (scrollState.canScrollForward) SCROLL_STEP_PX else null
+                    Key.DirectionUp -> if (scrollState.canScrollBackward) -SCROLL_STEP_PX else null
+                    else -> null
+                }
+                if (delta == null) {
+                    return@onKeyEvent false
+                }
+                scope.launch { scrollState.scrollBy(delta) }
+                true
+            }
+            .verticalScroll(scrollState)
+            .testTag(tag)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = GravityColors.TextPrimary
+        )
+    }
+}
+
+@Composable
+private fun MediaAction(media: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    GravityCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(media.kind.iconRes()),
+                contentDescription = null,
+                tint = GravityColors.Accent,
+                modifier = Modifier.width(GravityDimens.iconSize)
+            )
+            Spacer(Modifier.width(GravityDimens.iconLabelSpacing))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = mediaActionLabel(media.kind),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GravityColors.TextPrimary
+                )
+                Text(
+                    text = media.caption ?: media.fileName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -362,42 +617,24 @@ private fun DetailLine(text: String, tag: String) {
 }
 
 @Composable
-private fun MediaCard(media: MediaItem, onClick: () -> Unit) {
-    GravityCard(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("media_${media.key.messageId.value}")
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = media.caption ?: media.fileName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = GravityColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(GravitySpacing.xs))
-                Text(
-                    text = mediaDescription(media),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GravityColors.TextSecondary
-                )
-            }
-        }
+private fun mediaActionLabel(kind: MediaKind): String = stringResource(
+    when (kind) {
+        MediaKind.VIDEO -> R.string.conversation_media_play_video
+        MediaKind.PHOTO -> R.string.conversation_media_view_photo
+        MediaKind.AUDIO -> R.string.conversation_media_play_audio
+        MediaKind.DOCUMENT, MediaKind.UNKNOWN -> R.string.conversation_media_view_document
     }
-}
+)
 
 @Composable
-private fun StatusText(text: String, tag: String) {
-    Text(
-        text = text,
-        modifier = Modifier.testTag(tag),
-        style = MaterialTheme.typography.titleLarge,
-        color = GravityColors.TextPrimary
-    )
-}
+private fun mediaKindLabel(kind: MediaKind): String = stringResource(
+    when (kind) {
+        MediaKind.PHOTO -> R.string.conversation_media_photo
+        MediaKind.VIDEO -> R.string.conversation_media_video
+        MediaKind.AUDIO -> R.string.conversation_media_audio
+        MediaKind.DOCUMENT, MediaKind.UNKNOWN -> R.string.conversation_media_document
+    }
+)
 
 private fun relativeTime(epochMs: Long): String = DateUtils.getRelativeTimeSpanString(
     epochMs,
@@ -412,41 +649,25 @@ private fun absoluteTime(epochMs: Long): String = DateUtils.formatDateTime(
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
 )
 
-@Composable
-private fun mediaDescription(media: MediaItem): String {
-    val kind = stringResource(media.kind.labelRes())
-    val duration = media.durationMs?.takeIf { it > 0 }?.let {
-        DateUtils.formatElapsedTime(it / 1000L)
-    }
-    return if (duration == null) kind else stringResource(R.string.conversation_media_meta, kind, duration)
+@DrawableRes
+private fun MediaKind.iconRes(): Int = when (this) {
+    MediaKind.PHOTO -> DsR.drawable.gravity_ic_photo
+    MediaKind.VIDEO -> DsR.drawable.gravity_ic_video
+    MediaKind.AUDIO -> DsR.drawable.gravity_ic_audio
+    MediaKind.DOCUMENT, MediaKind.UNKNOWN -> DsR.drawable.gravity_ic_document
 }
 
-@Composable
-private fun ErrorPane(onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        Text(
-            text = stringResource(R.string.conversation_error),
-            modifier = Modifier.testTag("conversation_error"),
-            style = MaterialTheme.typography.titleLarge,
-            color = GravityColors.Error
-        )
-        GravityCard(onClick = onRetry, modifier = Modifier.testTag("conversation_retry")) {
-            Text(
-                text = stringResource(R.string.conversation_retry),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
-            )
-        }
-    }
-}
-
-private fun MediaKind.labelRes(): Int = when (this) {
-    MediaKind.PHOTO -> R.string.conversation_media_photo
-    MediaKind.VIDEO -> R.string.conversation_media_video
-    MediaKind.AUDIO -> R.string.conversation_media_audio
-    MediaKind.DOCUMENT -> R.string.conversation_media_document
-    MediaKind.UNKNOWN -> R.string.conversation_media_document
+private fun ChatKind.labelRes(): Int = when (this) {
+    ChatKind.CHANNEL -> R.string.conversation_type_channel
+    ChatKind.GROUP -> R.string.conversation_type_group
+    ChatKind.PRIVATE -> R.string.conversation_type_private
+    ChatKind.SAVED_MESSAGES -> R.string.conversation_type_saved
+    ChatKind.UNKNOWN -> R.string.conversation_fallback_title
 }
 
 private const val MAX_PREVIEW_LINES = 3
-private const val MEDIA_GRID_COLUMNS = 4
+private val MAX_DETAILS_TEXT_HEIGHT = 320.dp
+private const val SCROLL_STEP_PX = 120f
+
+/** One message can carry several media items, so the tile key needs room for its index. */
+private const val MEDIA_KEY_FACTOR = 100L

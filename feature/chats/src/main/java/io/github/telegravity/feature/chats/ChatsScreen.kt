@@ -1,21 +1,29 @@
 package io.github.telegravity.feature.chats
 
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -23,10 +31,17 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
+import io.github.telegravity.core.designsystem.component.GravityChip
+import io.github.telegravity.core.designsystem.component.GravityListRow
+import io.github.telegravity.core.designsystem.component.GravityStatePane
+import io.github.telegravity.core.designsystem.component.GravityStatusTone
+import io.github.telegravity.core.designsystem.component.chatInitials
+import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
-import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
+import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.ChatFilter
 import io.github.telegravity.core.model.ChatId
@@ -55,12 +70,14 @@ fun ChatsContent(
     onOpenChat: (ChatId) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val metrics = currentGravityMetrics(railVisible = true)
+    val selectedFilterFocus = remember { FocusRequester() }
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                horizontal = GravityDimens.contentHorizontalPadding,
-                vertical = GravitySpacing.xl
+                horizontal = metrics.contentHorizontalPadding,
+                vertical = metrics.contentVerticalPadding
             )
     ) {
         Row(
@@ -69,11 +86,12 @@ fun ChatsContent(
         ) {
             Text(
                 text = stringResource(R.string.chats_title),
-                modifier = Modifier.testTag("chats_title"),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("chats_title"),
                 style = MaterialTheme.typography.displayLarge,
                 color = GravityColors.TextPrimary
             )
-            Spacer(Modifier.weight(1f))
             GravityCard(
                 onClick = { onAction(ChatsAction.Refresh) },
                 modifier = Modifier.testTag("chats_refresh")
@@ -86,153 +104,204 @@ fun ChatsContent(
             }
         }
         Spacer(Modifier.height(GravitySpacing.lg))
-        FilterRow(selected = state.filter, onSelect = { onAction(ChatsAction.SelectFilter(it)) })
-        Spacer(Modifier.height(GravitySpacing.lg))
+        FilterRow(
+            selected = state.filter,
+            selectedFocus = selectedFilterFocus,
+            onSelect = { onAction(ChatsAction.SelectFilter(it)) }
+        )
+        Spacer(Modifier.height(GravitySpacing.md))
         when {
-            state.loading -> Message(
+            state.loading && !state.hasChats -> GravityStatePane(
                 title = stringResource(R.string.chats_loading),
-                body = null,
-                tag = "chats_loading"
+                modifier = Modifier.testTag("chats_loading")
             )
-            state.error != null -> ErrorPane(
-                message = errorText(state.error),
-                onRetry = { onAction(ChatsAction.Refresh) }
+            state.blockingError != null -> GravityStatePane(
+                title = errorText(state.blockingError),
+                modifier = Modifier.testTag("chats_error"),
+                tone = GravityStatusTone.ERROR,
+                actionLabel = stringResource(R.string.chats_retry),
+                onAction = { onAction(ChatsAction.Refresh) },
+                actionModifier = Modifier.testTag("chats_retry")
             )
-            state.chats.isEmpty() -> Message(
-                title = stringResource(R.string.chats_empty_title),
-                body = stringResource(R.string.chats_empty_body),
-                tag = "chats_empty"
+            !state.hasChats -> EmptyChats(
+                filter = state.filter,
+                selectedFilterFocus = selectedFilterFocus,
+                onShowAll = { onAction(ChatsAction.SelectFilter(ChatFilter.ALL)) }
             )
-            else -> ChatList(state, onOpenChat, onAction)
+            else -> ChatList(
+                state = state,
+                selectedFilterFocus = selectedFilterFocus,
+                onAction = onAction,
+                onOpenChat = onOpenChat
+            )
         }
     }
 }
 
 @Composable
-private fun FilterRow(selected: ChatFilter, onSelect: (ChatFilter) -> Unit) {
+private fun FilterRow(selected: ChatFilter, selectedFocus: FocusRequester, onSelect: (ChatFilter) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
         ChatFilter.entries.forEach { filter ->
-            GravityCard(
+            GravityChip(
+                label = stringResource(filter.labelRes()),
+                selected = filter == selected,
                 onClick = { onSelect(filter) },
-                modifier = Modifier.testTag("chats_filter_${filter.name.lowercase()}")
-            ) {
-                Text(
-                    text = stringResource(filter.labelRes()),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (filter == selected) GravityColors.Accent else GravityColors.TextSecondary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatList(state: ChatsUiState, onOpenChat: (ChatId) -> Unit, onAction: (ChatsAction) -> Unit) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("chats_list"),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
-    ) {
-        items(items = state.chats, key = { it.id.value }) { chat ->
-            ChatRow(chat = chat, onClick = { onOpenChat(chat.id) })
-        }
-        if (!state.endReached) {
-            item(key = "load_more") {
-                Spacer(Modifier.height(GravitySpacing.sm))
-                GravityCard(
-                    onClick = { onAction(ChatsAction.LoadMore) },
-                    modifier = Modifier.testTag("chats_load_more")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.loadingMore) R.string.chats_loading_more else R.string.chats_load_more
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = GravityColors.TextPrimary
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatRow(chat: ChatSummary, onClick: () -> Unit) {
-    GravityCard(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("chat_${chat.id.value}")
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = chat.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = GravityColors.TextPrimary
-                )
-                Spacer(Modifier.height(GravitySpacing.xs))
-                Text(
-                    text = stringResource(chat.kind.labelRes()),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GravityColors.TextSecondary
-                )
-            }
-            chat.lastMessageAtEpochMs?.let { timestamp ->
-                Text(
-                    text = DateUtils.getRelativeTimeSpanString(
-                        timestamp,
-                        System.currentTimeMillis(),
-                        DateUtils.MINUTE_IN_MILLIS
-                    ).toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GravityColors.TextSecondary
-                )
-            }
-            if (chat.unreadCount > 0) {
-                Spacer(Modifier.width(GravitySpacing.sm))
-                Text(
-                    text = pluralStringResource(R.plurals.chats_unread, chat.unreadCount, chat.unreadCount),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.Accent
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ErrorPane(message: String, onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        Text(
-            text = message,
-            modifier = Modifier.testTag("chats_error"),
-            style = MaterialTheme.typography.titleLarge,
-            color = GravityColors.Error
-        )
-        GravityCard(onClick = onRetry, modifier = Modifier.testTag("chats_retry")) {
-            Text(
-                text = stringResource(R.string.chats_retry),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
+                modifier = Modifier
+                    .then(if (filter == selected) Modifier.focusRequester(selectedFocus) else Modifier)
+                    .testTag("chats_filter_${filter.name.lowercase()}")
             )
         }
     }
 }
 
+/**
+ * Rows keep the same geometry as global Search. The whole row opens the chat, so there is one
+ * focusable target per chat and the unread count never traps focus on its own.
+ */
 @Composable
-private fun Message(title: String, body: String?, tag: String) {
-    Column(modifier = Modifier.testTag(tag)) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge, color = GravityColors.TextPrimary)
-        if (body != null) {
-            Spacer(Modifier.height(GravitySpacing.xs))
-            Text(text = body, style = MaterialTheme.typography.bodyLarge, color = GravityColors.TextSecondary)
+private fun ChatList(
+    state: ChatsUiState,
+    selectedFilterFocus: FocusRequester,
+    onAction: (ChatsAction) -> Unit,
+    onOpenChat: (ChatId) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val focusMemory = rememberGravityFocusMemory()
+    var focusRequested by remember { mutableStateOf(false) }
+    val ids = state.chats.map { it.id.value }
+
+    LaunchedEffect(ids, state.filter) {
+        if (!focusRequested) {
+            focusRequested = true
+            if (focusMemory.key != null && focusMemory.key in ids) {
+                focusMemory.restore(listState, ids)
+            } else {
+                // Default target: the active filter, so Up/Down has a documented origin.
+                runCatching { selectedFilterFocus.requestFocus() }
+            }
         }
     }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("chats_list"),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+        contentPadding = PaddingValues(bottom = GravitySpacing.lg)
+    ) {
+        items(items = state.chats, key = { it.id.value }) { chat ->
+            ChatRow(
+                chat = chat,
+                onClick = { onOpenChat(chat.id) },
+                modifier = Modifier
+                    .then(focusMemory.focused(chat.id.value))
+                    .testTag("chat_${chat.id.value}")
+            )
+        }
+        item(key = "load_more") {
+            LoadMoreRow(state = state, onAction = onAction)
+        }
+    }
+}
+
+@Composable
+private fun ChatRow(chat: ChatSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val initials = chatInitials(chat.title)
+    GravityListRow(
+        title = chat.title,
+        onClick = onClick,
+        modifier = modifier,
+        supportingText = metaText(chat),
+        trailingText = if (chat.unreadCount > 0) {
+            pluralStringResource(R.plurals.chats_unread, chat.unreadCount, chat.unreadCount)
+        } else {
+            null
+        },
+        leadingIconRes = if (initials.isEmpty()) chat.kind.iconRes() else null,
+        leadingLabel = initials.takeIf { it.isNotEmpty() }
+    )
+}
+
+@Composable
+private fun metaText(chat: ChatSummary): String {
+    val kind = stringResource(chat.kind.labelRes())
+    val time = chat.lastMessageAtEpochMs?.let {
+        DateUtils.getRelativeTimeSpanString(
+            it,
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS
+        ).toString()
+    }
+    return if (time == null) kind else stringResource(R.string.chats_row_meta, kind, time)
+}
+
+@Composable
+private fun LoadMoreRow(state: ChatsUiState, onAction: (ChatsAction) -> Unit) {
+    if (!state.showLoadMore) {
+        return
+    }
+    if (state.pageError != null) {
+        GravityCard(
+            onClick = { onAction(ChatsAction.LoadMore) },
+            modifier = Modifier.testTag("chats_retry_load_more")
+        ) {
+            Column {
+                Text(
+                    text = stringResource(R.string.chats_page_error),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.Warning
+                )
+                Text(
+                    text = stringResource(R.string.chats_retry_load_more),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GravityColors.TextPrimary
+                )
+            }
+        }
+        return
+    }
+    GravityCard(
+        onClick = { onAction(ChatsAction.LoadMore) },
+        modifier = Modifier.testTag("chats_load_more")
+    ) {
+        Text(
+            text = stringResource(
+                if (state.loadingMore) R.string.chats_loading_more else R.string.chats_load_more
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            color = GravityColors.TextPrimary
+        )
+    }
+}
+
+@Composable
+private fun EmptyChats(filter: ChatFilter, selectedFilterFocus: FocusRequester, onShowAll: () -> Unit) {
+    val showAllFocus = remember { FocusRequester() }
+    LaunchedEffect(filter) {
+        if (filter == ChatFilter.ALL) {
+            runCatching { selectedFilterFocus.requestFocus() }
+        }
+    }
+    if (filter == ChatFilter.ALL) {
+        GravityStatePane(
+            title = stringResource(R.string.chats_empty_title),
+            body = stringResource(R.string.chats_empty_body),
+            modifier = Modifier.testTag("chats_empty")
+        )
+        return
+    }
+    GravityStatePane(
+        title = stringResource(R.string.chats_empty_filter_title),
+        body = stringResource(R.string.chats_empty_filter_body),
+        modifier = Modifier.testTag("chats_empty"),
+        actionLabel = stringResource(R.string.chats_show_all),
+        onAction = onShowAll,
+        actionModifier = Modifier
+            .focusRequester(showAllFocus)
+            .testTag("chats_show_all")
+    )
+    LaunchedEffect(Unit) { runCatching { showAllFocus.requestFocus() } }
 }
 
 @Composable
@@ -260,4 +329,13 @@ private fun ChatKind.labelRes(): Int = when (this) {
     ChatKind.PRIVATE -> R.string.chats_kind_private
     ChatKind.SAVED_MESSAGES -> R.string.chats_kind_saved
     ChatKind.UNKNOWN -> R.string.chats_kind_unknown
+}
+
+@DrawableRes
+private fun ChatKind.iconRes(): Int = when (this) {
+    ChatKind.CHANNEL -> DsR.drawable.gravity_ic_channel
+    ChatKind.GROUP -> DsR.drawable.gravity_ic_group
+    ChatKind.PRIVATE -> DsR.drawable.gravity_ic_private
+    ChatKind.SAVED_MESSAGES -> DsR.drawable.gravity_ic_saved
+    ChatKind.UNKNOWN -> DsR.drawable.gravity_ic_private
 }

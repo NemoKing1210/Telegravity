@@ -1,35 +1,54 @@
 package io.github.telegravity.feature.home
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
+import io.github.telegravity.core.designsystem.component.GravityMediaTile
+import io.github.telegravity.core.designsystem.component.GravityStatePane
+import io.github.telegravity.core.designsystem.component.GravityStatusTone
+import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
-import kotlin.math.roundToInt
+import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 
 @Composable
 fun HomeScreen(
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    onBrowseChats: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -38,6 +57,7 @@ fun HomeScreen(
         state = state,
         onAction = viewModel::onAction,
         onOpenMedia = onOpenMedia,
+        onBrowseChats = onBrowseChats,
         modifier = modifier
     )
 }
@@ -47,14 +67,16 @@ fun HomeContent(
     state: HomeUiState,
     onAction: (HomeAction) -> Unit,
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    onBrowseChats: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val metrics = currentGravityMetrics(railVisible = true)
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                horizontal = GravityDimens.contentHorizontalPadding,
-                vertical = GravitySpacing.xl
+                horizontal = metrics.contentHorizontalPadding,
+                vertical = metrics.contentVerticalPadding
             )
     ) {
         Text(
@@ -65,105 +87,196 @@ fun HomeContent(
         )
         Spacer(Modifier.height(GravitySpacing.lg))
         when {
-            state.loading -> Text(
-                text = stringResource(R.string.home_loading),
-                modifier = Modifier.testTag("home_loading"),
-                style = MaterialTheme.typography.titleLarge,
-                color = GravityColors.TextPrimary
+            state.loading && !state.hasContent -> GravityStatePane(
+                title = stringResource(R.string.home_loading),
+                modifier = Modifier.testTag("home_loading")
             )
-            state.error != null -> ErrorPane(onRetry = { onAction(HomeAction.Refresh) })
-            state.continueWatching.isEmpty() -> EmptyPane()
-            else -> ContinueWatching(
-                items = state.continueWatching,
-                onOpenMedia = onOpenMedia
+            state.blockingError != null -> HomeError(
+                onRetry = { onAction(HomeAction.Refresh) },
+                onBrowseChats = onBrowseChats
             )
-        }
-    }
-}
-
-@Composable
-private fun ContinueWatching(items: List<ContinueWatchingItem>, onOpenMedia: (Long, Long) -> Unit) {
-    Column {
-        Text(
-            text = stringResource(R.string.home_continue_title),
-            modifier = Modifier.testTag("home_continue_title"),
-            style = MaterialTheme.typography.headlineLarge,
-            color = GravityColors.TextPrimary
-        )
-        Spacer(Modifier.height(GravitySpacing.md))
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("home_continue_list"),
-            verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
-        ) {
-            items(items = items, key = { it.messageId }) { item ->
-                GravityCard(
-                    onClick = { onOpenMedia(item.chatId, item.messageId) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_item_${item.messageId}")
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = GravityColors.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(GravitySpacing.xs))
-                            Text(
-                                text = stringResource(
-                                    R.string.home_progress,
-                                    (item.progress.fraction * 100).roundToInt()
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GravityColors.TextSecondary
-                            )
-                        }
-                    }
-                }
+            !state.hasContent -> HomeEmpty(onBrowseChats = onBrowseChats)
+            else -> {
+                ContinueWatchingShelf(
+                    state = state,
+                    onOpenMedia = onOpenMedia,
+                    columns = metrics.mediaColumns
+                )
+                Spacer(Modifier.height(GravitySpacing.md))
+                BrowseChatsEntry(
+                    onBrowseChats = onBrowseChats,
+                    requestFocus = state.continueWatching.isEmpty()
+                )
             }
         }
     }
 }
 
+/**
+ * The shelf keeps real titles, a progress bar and position/duration text. Initial focus lands on
+ * the first saved item so a resume is one OK away; returning from the player restores the card
+ * that was open.
+ */
 @Composable
-private fun EmptyPane() {
-    Column(modifier = Modifier.testTag("home_empty")) {
+private fun ColumnScope.ContinueWatchingShelf(
+    state: HomeUiState,
+    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    columns: Int
+) {
+    val focusMemory = rememberGravityFocusMemory()
+    val gridState = rememberLazyGridState()
+    var focusRequested by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.continueWatching.map { it.messageId }) {
+        if (!focusRequested && state.continueWatching.isNotEmpty()) {
+            focusRequested = true
+            focusMemory.restore(gridState, state.continueWatching.map { it.messageId })
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = stringResource(R.string.home_empty_title),
-            style = MaterialTheme.typography.titleLarge,
+            text = stringResource(R.string.home_continue_title),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("home_continue_title"),
+            style = MaterialTheme.typography.headlineLarge,
             color = GravityColors.TextPrimary
         )
-        Spacer(Modifier.height(GravitySpacing.xs))
-        Text(
-            text = stringResource(R.string.home_empty_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = GravityColors.TextSecondary
-        )
+        if (state.error != null) {
+            Icon(
+                painter = painterResource(DsR.drawable.gravity_ic_warning),
+                contentDescription = null,
+                tint = GravityColors.Warning,
+                modifier = Modifier.width(GravityDimens.iconSize)
+            )
+            Spacer(Modifier.width(GravitySpacing.sm))
+            Text(
+                text = stringResource(R.string.home_error_cached),
+                modifier = Modifier.testTag("home_inline_error"),
+                style = MaterialTheme.typography.labelMedium,
+                color = GravityColors.Warning,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else if (state.loading) {
+            Text(
+                text = stringResource(R.string.home_refreshing),
+                modifier = Modifier.testTag("home_refreshing"),
+                style = MaterialTheme.typography.labelMedium,
+                color = GravityColors.TextSecondary
+            )
+        }
+    }
+    Spacer(Modifier.height(GravitySpacing.sm))
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = gridState,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .testTag("home_continue_list"),
+        horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
+        verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter)
+    ) {
+        items(items = state.continueWatching, key = { it.messageId }) { item ->
+            GravityMediaTile(
+                title = item.title,
+                onClick = { onOpenMedia(item.chatId, item.messageId) },
+                modifier = Modifier
+                    .then(focusMemory.focused(item.messageId))
+                    .testTag("home_item_${item.messageId}"),
+                supportingText = stringResource(R.string.home_progress, item.percentWatched),
+                progressLabel = positionLabel(item),
+                progress = item.progress.fraction,
+                iconRes = DsR.drawable.gravity_ic_video
+            )
+        }
     }
 }
 
 @Composable
-private fun ErrorPane(onRetry: () -> Unit) {
-    Column(
+private fun positionLabel(item: ContinueWatchingItem): String? {
+    if (item.durationMs <= 0L) {
+        return null
+    }
+    return stringResource(
+        R.string.home_position_time,
+        DateUtils.formatElapsedTime(item.positionMs / 1000L),
+        DateUtils.formatElapsedTime(item.durationMs / 1000L)
+    )
+}
+
+@Composable
+private fun HomeEmpty(onBrowseChats: () -> Unit) {
+    val actionFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { actionFocus.requestFocus() } }
+    GravityStatePane(
+        title = stringResource(R.string.home_empty_title),
+        body = stringResource(R.string.home_empty_body),
+        modifier = Modifier.testTag("home_empty"),
+        actionLabel = stringResource(R.string.home_browse_chats),
+        onAction = onBrowseChats,
+        actionModifier = Modifier
+            .focusRequester(actionFocus)
+            .testTag("home_browse_chats_primary")
+    )
+}
+
+@Composable
+private fun HomeError(onRetry: () -> Unit, onBrowseChats: () -> Unit) {
+    val retryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { retryFocus.requestFocus() } }
+    GravityStatePane(
+        title = stringResource(R.string.home_error),
         modifier = Modifier.testTag("home_error"),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+        tone = GravityStatusTone.ERROR,
+        actionLabel = stringResource(R.string.home_retry),
+        onAction = onRetry,
+        actionModifier = Modifier
+            .focusRequester(retryFocus)
+            .testTag("home_retry")
+    )
+    Spacer(Modifier.height(GravitySpacing.md))
+    BrowseChatsEntry(onBrowseChats = onBrowseChats)
+}
+
+/** The Browse chats entry; it also carries the initial focus when the shelf has nothing. */
+@Composable
+private fun BrowseChatsEntry(onBrowseChats: () -> Unit, requestFocus: Boolean = false) {
+    val entryFocus = remember { FocusRequester() }
+    if (requestFocus) {
+        LaunchedEffect(Unit) { runCatching { entryFocus.requestFocus() } }
+    }
+    GravityCard(
+        onClick = onBrowseChats,
+        modifier = Modifier
+            .then(if (requestFocus) Modifier.focusRequester(entryFocus) else Modifier)
+            .testTag("home_browse_chats")
     ) {
-        Text(
-            text = stringResource(R.string.home_error),
-            style = MaterialTheme.typography.titleLarge,
-            color = GravityColors.Error
-        )
-        GravityCard(onClick = onRetry, modifier = Modifier.testTag("home_retry")) {
-            Text(
-                text = stringResource(R.string.home_retry),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(DsR.drawable.gravity_ic_group),
+                contentDescription = null,
+                tint = GravityColors.TextSecondary,
+                modifier = Modifier.width(GravityDimens.iconSize)
             )
+            Spacer(Modifier.width(GravityDimens.iconLabelSpacing))
+            Column {
+                Text(
+                    text = stringResource(R.string.home_browse_chats),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GravityColors.TextPrimary
+                )
+                Text(
+                    text = stringResource(R.string.home_browse_chats_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.TextSecondary
+                )
+            }
         }
     }
 }

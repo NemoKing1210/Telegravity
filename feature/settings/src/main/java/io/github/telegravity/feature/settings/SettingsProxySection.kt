@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,18 +34,19 @@ internal fun ProxySection(
     onClose: () -> Unit,
     onEdit: (ProxyDraft) -> Unit,
     onSave: () -> Unit,
-    onTest: () -> Unit
+    onTest: () -> Unit,
+    firstFocus: FocusRequester? = null
 ) {
     SectionTitle(stringResource(R.string.settings_proxy_title))
     if (editor.editing) {
-        ProxyEditor(editor, onClose, onEdit, onSave, onTest)
+        ProxyEditor(editor, onClose, onEdit, onSave, onTest, firstFocus)
     } else {
-        ProxySummary(proxy, onOpen)
+        ProxySummary(proxy, onOpen, firstFocus)
     }
 }
 
 @Composable
-private fun ProxySummary(proxy: ProxyConfig, onOpen: () -> Unit) {
+private fun ProxySummary(proxy: ProxyConfig, onOpen: () -> Unit, firstFocus: FocusRequester?) {
     Text(
         text = proxyText(proxy),
         style = MaterialTheme.typography.bodyLarge,
@@ -54,8 +57,18 @@ private fun ProxySummary(proxy: ProxyConfig, onOpen: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium,
         color = GravityColors.TextSecondary
     )
+    Text(
+        text = stringResource(R.string.settings_proxy_scope),
+        style = MaterialTheme.typography.bodyMedium,
+        color = GravityColors.TextSecondary
+    )
     Spacer(Modifier.height(GravitySpacing.sm))
-    GravityCard(onClick = onOpen, modifier = Modifier.testTag("settings_proxy_edit")) {
+    GravityCard(
+        onClick = onOpen,
+        modifier = Modifier
+            .testTag("settings_proxy_edit")
+            .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+    ) {
         Text(
             text = stringResource(R.string.settings_proxy_change),
             style = MaterialTheme.typography.titleMedium,
@@ -70,7 +83,8 @@ private fun ProxyEditor(
     onClose: () -> Unit,
     onEdit: (ProxyDraft) -> Unit,
     onSave: () -> Unit,
-    onTest: () -> Unit
+    onTest: () -> Unit,
+    firstFocus: FocusRequester?
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
         ProxyMode.entries.forEach { mode ->
@@ -78,6 +92,7 @@ private fun ProxyEditor(
                 label = stringResource(proxyModeText(mode)),
                 selected = editor.draft.mode == mode,
                 tag = "settings_proxy_mode_${mode.name.lowercase()}",
+                focusRequester = firstFocus.takeIf { mode == ProxyMode.entries.first() },
                 onClick = { onEdit(editor.draft.copy(mode = mode)) }
             )
         }

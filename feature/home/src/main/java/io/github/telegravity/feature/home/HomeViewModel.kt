@@ -9,6 +9,7 @@ import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.PlaybackProgress
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +23,32 @@ data class ContinueWatchingItem(
     val messageId: Long,
     val title: String,
     val progress: PlaybackProgress
-)
+) {
+    val positionMs: Long
+        get() = progress.positionMs
+
+    val durationMs: Long
+        get() = progress.durationMs
+
+    val percentWatched: Int
+        get() = (progress.fraction * 100).roundToInt()
+}
 
 data class HomeUiState(
     val loading: Boolean = true,
     val continueWatching: List<ContinueWatchingItem> = emptyList(),
     val error: AppError? = null
-)
+) {
+    val hasContent: Boolean
+        get() = continueWatching.isNotEmpty()
+
+    /**
+     * A failure only takes over the screen when there is nothing usable to show. With cached
+     * progress the shelf stays on screen and the failure is reported beside it.
+     */
+    val blockingError: AppError?
+        get() = error.takeUnless { hasContent }
+}
 
 sealed interface HomeAction {
     data object Refresh : HomeAction

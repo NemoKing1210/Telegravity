@@ -307,6 +307,57 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun seekToCommitsAnAbsolutePositionClampedToTheDuration() = runTest {
+        playerViewModel().also { runCurrent() }
+        val engine = engines.last
+
+        viewModelOnAction(PlayerAction.SeekTo(35_000))
+        assertEquals(35_000L, engine.position)
+        assertEquals(35_000L, state().positionMs)
+
+        // The timeline can only ask for something inside the media.
+        viewModelOnAction(PlayerAction.SeekTo(999_000))
+        assertEquals(100_000L, engine.position)
+        assertEquals(100_000L, state().positionMs)
+        releasePlayback()
+    }
+
+    @Test
+    fun selectingASpeedAppliesItDirectlyAndIgnoresUnsupportedValues() = runTest {
+        playerViewModel().also { runCurrent() }
+        val engine = engines.last
+
+        viewModelOnAction(PlayerAction.SelectSpeed(0.75f))
+        assertEquals(0.75f, state().speed)
+        assertEquals(0.75f, engine.speedValue)
+
+        viewModelOnAction(PlayerAction.SelectSpeed(3f))
+        assertEquals(0.75f, state().speed)
+        assertEquals(0.75f, engine.speedValue)
+        releasePlayback()
+    }
+
+    @Test
+    fun selectingAScaleAppliesItDirectly() = runTest {
+        playerViewModel().also { runCurrent() }
+
+        viewModelOnAction(PlayerAction.SelectScale(PlayerScale.ZOOM))
+        assertEquals(PlayerScale.ZOOM, state().scale)
+
+        viewModelOnAction(PlayerAction.SelectScale(PlayerScale.FIT))
+        assertEquals(PlayerScale.FIT, state().scale)
+        releasePlayback()
+    }
+
+    @Test
+    fun theSpeedChoicesAreTheExistingSupportedSteps() = runTest {
+        playerViewModel().also { runCurrent() }
+
+        assertEquals(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f), state().speedOptions)
+        releasePlayback()
+    }
+
+    @Test
     fun photoWithoutAFileIsRejected() = runTest {
         mediaRepository.item = media(kind = MediaKind.PHOTO).copy(fileId = null)
         playerViewModel().also { runCurrent() }

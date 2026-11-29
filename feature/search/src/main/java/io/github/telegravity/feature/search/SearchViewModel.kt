@@ -20,7 +20,19 @@ data class SearchUiState(
     val query: String = "",
     val results: List<ChatSummary> = emptyList(),
     val searching: Boolean = false
-)
+) {
+    private val trimmed: String
+        get() = query.trim()
+
+    val hasQuery: Boolean
+        get() = query.isNotEmpty()
+
+    val showHint: Boolean
+        get() = trimmed.isEmpty()
+
+    val showShortHint: Boolean
+        get() = trimmed.length in 1 until MIN_QUERY_LENGTH
+}
 
 sealed interface SearchAction {
     data class QueryChanged(val value: String) : SearchAction
@@ -40,10 +52,13 @@ class SearchViewModel @Inject constructor(
         chats.observeChats(),
         query
     ) { debounced, allChats, raw ->
+        val trimmed = raw.trim()
+        val pending = trimmed.length >= MIN_QUERY_LENGTH && trimmed != debounced
         SearchUiState(
             query = raw,
-            results = resultsFor(debounced, allChats),
-            searching = raw.trim() != debounced
+            // A pending query never keeps the previous query's rows selectable.
+            results = if (pending) emptyList() else resultsFor(debounced, allChats),
+            searching = pending
         )
     }.stateIn(
         scope = viewModelScope,
@@ -70,8 +85,9 @@ class SearchViewModel @Inject constructor(
 
     private companion object {
         const val DEBOUNCE_MS = 300L
-        const val MIN_QUERY_LENGTH = 2
         const val RESULT_LIMIT = 50
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+internal const val MIN_QUERY_LENGTH = 2

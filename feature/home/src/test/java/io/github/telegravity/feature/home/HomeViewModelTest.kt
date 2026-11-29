@@ -75,6 +75,46 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun mapsPositionDurationAndPercentForTheCard() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 42_500))
+        val viewModel = HomeViewModel(chats, progress)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val item = viewModel.state.value.continueWatching.single()
+        assertEquals(42_500L, item.positionMs)
+        assertEquals(100_000L, item.durationMs)
+        assertEquals(43, item.percentWatched)
+    }
+
+    @Test
+    fun cachedProgressSurvivesARefreshFailure() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 50_000))
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = HomeViewModel(chats, progress)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.hasContent)
+        assertEquals(null, state.blockingError)
+        assertTrue(state.error is AppError.Network)
+    }
+
+    @Test
+    fun aRefreshFailureWithNoCachedContentBlocksTheScreen() = runTest {
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = HomeViewModel(chats, progress)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.hasContent)
+        assertTrue(viewModel.state.value.blockingError is AppError.Network)
+    }
+
+    @Test
     fun refreshFailureIsReportedAndLoadingStops() = runTest {
         chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
         val viewModel = HomeViewModel(chats, progress)

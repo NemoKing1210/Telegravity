@@ -38,7 +38,10 @@
     <string name="onboarding_qr_title">Scan to sign in</string>
     <string name="onboarding_qr_body">Open Telegram on your phone, go to Settings → Devices → Link Desktop Device and scan this code.</string>
     <string name="onboarding_qr_waiting">Waiting for confirmation…</string>
+    <string name="onboarding_qr_unavailable">The sign-in code could not be drawn. Choose “Sign in with QR code” again.</string>
     <string name="onboarding_qr_content_description">Telegram sign-in QR code</string>
+    <string name="onboarding_qr_placeholder">Choose “Sign in with QR code” to generate a code on this device.</string>
+    <string name="onboarding_qr_alternative">Can\'t scan? Sign in with your phone number instead, or set up a proxy first if Telegram is hard to reach.</string>
 
     <string name="onboarding_proxy_title">Proxy</string>
     <string name="onboarding_proxy_direct">Direct connection</string>

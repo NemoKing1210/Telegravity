@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_title">Поиск</string>
+    <string name="search_field_label">Поиск чатов</string>
+    <string name="search_clear">Очистить</string>
     <string name="search_hint">Введите минимум два символа, чтобы найти чат по названию.</string>
+    <string name="search_short">Продолжайте ввод до двух символов.</string>
     <string name="search_searching">Поиск…</string>
     <string name="search_no_results">Нет чатов, подходящих под запрос.</string>
     <string name="search_kind_channel">Канал</string>
@@ -9,10 +12,17 @@
     <string name="search_kind_private">Личный чат</string>
     <string name="search_kind_saved">Избранное</string>
     <string name="search_kind_unknown">Чат</string>
+    <string name="search_row_meta">%1$s · %2$s</string>
     <plurals name="search_results">
         <item quantity="one">%d чат</item>
         <item quantity="few">%d чата</item>
         <item quantity="many">%d чатов</item>
         <item quantity="other">%d чатов</item>
+    </plurals>
+    <plurals name="search_unread">
+        <item quantity="one">%d новых</item>
+        <item quantity="few">%d новых</item>
+        <item quantity="many">%d новых</item>
+        <item quantity="other">%d новых</item>
     </plurals>
 </resources>

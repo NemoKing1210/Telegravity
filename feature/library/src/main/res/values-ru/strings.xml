@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_title">Библиотека</string>
-    <string name="library_history_title">Недавно просмотренные</string>
     <string name="library_favorites_title">Избранное</string>
+    <string name="library_tab_history">История</string>
     <string name="library_progress">Просмотрено %1$d%%</string>
     <string name="library_loading">Загрузка библиотеки…</string>
     <string name="library_error">Не удалось загрузить библиотеку.</string>
+    <string name="library_cached_error">Не удалось обновить библиотеку. Показаны сохранённые записи.</string>
     <string name="library_retry">Повторить</string>
-    <string name="library_empty_title">Библиотека пуста</string>
-    <string name="library_empty_body">Здесь появятся видео, которые вы смотрите, и медиа, добавленные в избранное.</string>
+    <string name="library_empty_favorites_title">В избранном пусто</string>
+    <string name="library_empty_favorites_body">Добавьте медиа в избранное в чате или в плеере, и оно появится здесь.</string>
+    <string name="library_empty_history_title">Вы ещё ничего не смотрели</string>
+    <string name="library_empty_history_body">Воспроизведённые медиа появятся здесь вместе с прогрессом просмотра.</string>
+    <string name="library_browse_chats">Открыть чаты</string>
+    <string name="library_open_home">На главную</string>
+    <string name="library_media_photo">Фото</string>
+    <string name="library_media_video">Видео</string>
+    <string name="library_media_audio">Аудио</string>
+    <string name="library_media_document">Файл</string>
 </resources>

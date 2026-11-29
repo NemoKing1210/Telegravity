@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.component.GravityCard
+import io.github.telegravity.core.designsystem.component.GravityChip
 import io.github.telegravity.core.designsystem.component.GravityFocusSurface
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
@@ -40,10 +41,23 @@ import io.github.telegravity.core.model.MessageSummary
 @Composable
 internal fun SearchPanel(state: ConversationUiState, onAction: (ConversationAction) -> Unit) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
+        Text(
+            text = stringResource(R.string.conversation_search_title),
+            modifier = Modifier.testTag("conversation_search_title"),
+            style = MaterialTheme.typography.headlineLarge,
+            color = GravityColors.TextPrimary
+        )
+        Text(
+            text = stringResource(R.string.conversation_search_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = GravityColors.TextSecondary
+        )
         SearchField(query = state.searchQuery, onAction = onAction)
-        MediaFilterChip(
-            active = state.searchMediaOnly,
-            onClick = { onAction(ConversationAction.ToggleSearchMediaOnly) }
+        GravityChip(
+            label = stringResource(R.string.conversation_search_media_only),
+            selected = state.searchMediaOnly,
+            onClick = { onAction(ConversationAction.ToggleSearchMediaOnly) },
+            modifier = Modifier.testTag("conversation_search_media_filter")
         )
         when {
             state.searchQuery.trim().length < MIN_SEARCH_LENGTH -> SearchStatus(
@@ -115,17 +129,6 @@ private fun SearchField(query: String, onAction: (ConversationAction) -> Unit) {
                     innerTextField()
                 }
             }
-        )
-    }
-}
-
-@Composable
-private fun MediaFilterChip(active: Boolean, onClick: () -> Unit) {
-    GravityCard(onClick = onClick, modifier = Modifier.testTag("conversation_search_media_filter")) {
-        Text(
-            text = stringResource(R.string.conversation_search_media_only),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (active) GravityColors.Accent else GravityColors.TextSecondary
         )
     }
 }

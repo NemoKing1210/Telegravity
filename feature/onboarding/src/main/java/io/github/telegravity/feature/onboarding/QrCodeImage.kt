@@ -32,7 +32,11 @@ fun QrCodeImage(link: String, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         if (bitmap == null) {
-            Text(text = link, color = Color.Black)
+            // The link is a sign-in credential: it is never shown as text, only as a QR code.
+            Text(
+                text = stringResource(R.string.onboarding_qr_unavailable),
+                color = Color.Black
+            )
         } else {
             Image(
                 bitmap = bitmap.asImageBitmap(),

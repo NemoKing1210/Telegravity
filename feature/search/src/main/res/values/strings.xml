@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_title">Search</string>
+    <string name="search_field_label">Search chats</string>
+    <string name="search_clear">Clear</string>
     <string name="search_hint">Type at least two characters to find a chat by name.</string>
+    <string name="search_short">Keep typing to reach two characters.</string>
     <string name="search_searching">Searching…</string>
     <string name="search_no_results">No chats match this query.</string>
     <string name="search_kind_channel">Channel</string>
@@ -9,8 +12,13 @@
     <string name="search_kind_private">Private chat</string>
     <string name="search_kind_saved">Saved messages</string>
     <string name="search_kind_unknown">Chat</string>
+    <string name="search_row_meta">%1$s · %2$s</string>
     <plurals name="search_results">
         <item quantity="one">%d chat</item>
         <item quantity="other">%d chats</item>
+    </plurals>
+    <plurals name="search_unread">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
     </plurals>
 </resources>

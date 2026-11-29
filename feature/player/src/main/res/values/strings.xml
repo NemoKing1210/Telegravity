@@ -31,6 +31,11 @@
     <string name="player_document_no_handler">No app on this device can open this file.</string>
     <string name="player_protected_content">Protected content: this file can be viewed here but not shared or saved.</string>
     <string name="player_speed">Speed %1$s×</string>
+    <string name="player_speed_title">Playback speed</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_aspect">Aspect %1$s</string>
+    <string name="player_aspect_title">Aspect ratio</string>
+    <string name="player_seek_hint">Left/Right to adjust, OK to seek</string>
     <string name="player_scale_fit">Fit</string>
     <string name="player_scale_fill">Fill</string>
     <string name="player_scale_zoom">Zoom</string>

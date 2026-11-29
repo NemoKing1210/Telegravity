@@ -121,6 +121,83 @@ class LibraryViewModelTest {
         assertNull(viewModel.state.value.error)
     }
 
+    @Test
+    fun startsOnTheFavoritesTab() = runTest {
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertEquals(LibraryTab.FAVORITES, viewModel.state.value.tab)
+    }
+
+    @Test
+    fun selectingHistoryKeepsBothCollectionsIntact() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(playback(chatId = 5, messageId = 9, position = 50_000))
+        favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.HISTORY))
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(LibraryTab.HISTORY, state.tab)
+        assertEquals(1, state.favorites.size)
+        assertEquals(1, state.history.size)
+    }
+
+    @Test
+    fun favoriteEntryCarriesMediaTypeAndDuration() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val entry = viewModel.state.value.favorites.single()
+        assertEquals(MediaKind.VIDEO, entry.kind)
+        assertEquals(90_000L, entry.durationMs)
+    }
+
+    @Test
+    fun historyEntryCarriesDurationFromProgress() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(playback(chatId = 5, messageId = 9, position = 50_000))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertEquals(100_000L, viewModel.state.value.history.single().durationMs)
+    }
+
+    @Test
+    fun aBlockingRefreshFailureWithNoCachedEntriesExposesTheRetryState() = runTest {
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.hasContent)
+        assertTrue(state.blockingError is AppError.Network)
+    }
+
+    @Test
+    fun aRefreshFailureWithCachedFavoritesDoesNotBlockTheTab() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
+        chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.hasContent)
+        assertNull(state.blockingError)
+    }
+
     private fun viewModel() = LibraryViewModel(chats, progress, favorites, media, accounts)
 
     private fun TestScope.collect(viewModel: LibraryViewModel) {
@@ -199,7 +276,8 @@ private class FakeMediaRepository : MediaRepository {
                 key = key,
                 kind = MediaKind.VIDEO,
                 fileName = "clip.mp4",
-                fileId = 1
+                fileId = 1,
+                durationMs = 90_000
             )
         )
     }

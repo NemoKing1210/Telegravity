@@ -1,14 +1,22 @@
 package io.github.telegravity.feature.conversation
 
+import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatKind
@@ -18,6 +26,7 @@ import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.model.MessageSummary
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -101,13 +110,114 @@ class ConversationScreenTest {
         composeRule.onNodeWithTag("conversation_search_input").assertIsFocused()
     }
 
-    private fun setContent(initial: ConversationUiState = initialState) {
+    /** Opening details must hand focus to a real control, never drop it on the floor. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun detailsOpenOnAControl() {
+        setContent()
+        leaveTouchMode()
+
+        composeRule.onNodeWithTag("message_details_1").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("conversation_details_close").assertIsFocused()
+    }
+
+    /** The visible Back control must do exactly what the remote's Back does. */
+    @Test
+    fun theBackControlClosesDetailsInsteadOfLeavingTheConversation() {
+        var backs = 0
+        setContent(onBack = { backs++ })
+
+        composeRule.onNodeWithTag("message_details_1").performClick()
+        composeRule.onNodeWithTag("conversation_back").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("conversation_timeline").assertIsDisplayed()
+        assertEquals(0, backs)
+    }
+
+    /** Text that fits is decoration; it must not stand between the header and the media action. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun downFromTheDetailsHeaderReachesTheMediaActionWhenTheTextFits() {
+        setContent(
+            initialState.copy(
+                messages = listOf(textMessage(1), mediaMessage(2).copy(text = "Short caption"))
+            )
+        )
+        leaveTouchMode()
+
+        composeRule.onNodeWithTag("message_details_2").performClick()
+        composeRule.onNodeWithTag("conversation_details_close")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("conversation_details_close")
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("conversation_details_media_0").assertIsFocused()
+    }
+
+    /** Long text scrolls with the remote and still lets focus leave at the top. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun upFromTheTopOfLongDetailsTextReturnsToTheControls() {
+        setContent(
+            initialState.copy(
+                messages = listOf(
+                    textMessage(1).copy(text = (1..200).joinToString(" ") { "line $it" })
+                )
+            )
+        )
+        leaveTouchMode()
+        composeRule.onNodeWithTag("message_details_1").performClick()
+        composeRule.onNodeWithTag("conversation_details_close")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("conversation_details_close")
+            .performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("conversation_details_text").assertIsFocused()
+
+        composeRule.onNodeWithTag("conversation_details_text")
+            .performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("conversation_details_close").assertIsFocused()
+    }
+
+    /** Coming back from details puts focus on the row the user left, not on the newest one. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun returningFromDetailsRestoresTheMessageRow() {
+        setContent()
+        leaveTouchMode()
+        composeRule.onNodeWithTag("message_details_2")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("message_details_2").performClick()
+        composeRule.onNodeWithTag("conversation_details_close").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("message_details_2").assertIsFocused()
+    }
+
+    /**
+     * A phone emulator starts in touch mode, where Compose does not focus nodes. A real key
+     * event takes the window out of touch mode, which is the state a TV is always in.
+     */
+    private fun leaveTouchMode() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+        composeRule.waitForIdle()
+    }
+
+    private fun setContent(initial: ConversationUiState = initialState, onBack: () -> Unit = {}) {
         composeRule.setContent {
             var state by remember { mutableStateOf(initial) }
             ConversationContent(
                 state = state,
                 onAction = { action -> state = reduce(state, action) },
-                onBack = {},
+                onBack = onBack,
                 onOpenMedia = {}
             )
         }
