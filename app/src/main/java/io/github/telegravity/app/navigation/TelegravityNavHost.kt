@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import io.github.telegravity.core.navigation.ConversationRoute
 import io.github.telegravity.core.navigation.PlayerRoute
 import io.github.telegravity.feature.chats.ChatsScreen
@@ -44,7 +46,12 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
             })
         }
         composable(TelegravityDestination.Settings.route) { SettingsScreen(onSignedOut = onSignedOut) }
-        composable(ConversationRoute.PATTERN) {
+        composable(
+            route = ConversationRoute.PATTERN,
+            arguments = listOf(
+                navArgument(ConversationRoute.CHAT_ID_ARG) { type = NavType.LongType }
+            )
+        ) {
             ConversationScreen(
                 onBack = { navController.popBackStack() },
                 onOpenMedia = { key ->
@@ -52,7 +59,13 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
                 }
             )
         }
-        composable(PlayerRoute.PATTERN) {
+        composable(
+            route = PlayerRoute.PATTERN,
+            arguments = listOf(
+                navArgument(PlayerRoute.CHAT_ID_ARG) { type = NavType.LongType },
+                navArgument(PlayerRoute.MESSAGE_ID_ARG) { type = NavType.LongType }
+            )
+        ) {
             PlayerScreen(onBack = { navController.popBackStack() })
         }
     }
