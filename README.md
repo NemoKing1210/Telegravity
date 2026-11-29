@@ -1,3 +1,5 @@
+<img src="docs/distribution/telegravity-icon.svg" alt="Telegravity app icon" width="108" height="108" />
+
 # Telegravity
 
 A free, open-source, TV-first Telegram media client for Android TV and Google TV.
