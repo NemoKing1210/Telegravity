@@ -55,7 +55,8 @@ fun TelegravityRoot(modifier: Modifier = Modifier, rootViewModel: RootViewModel 
             TelegravityShell(
                 navController = shellNavController,
                 currentDestination = currentDestination,
-                onSignedOut = { rootNavController.navigateToOnboarding() }
+                onSignedOut = { rootNavController.navigateToOnboarding() },
+                demoMode = rootViewModel.demoMode
             )
         }
     }

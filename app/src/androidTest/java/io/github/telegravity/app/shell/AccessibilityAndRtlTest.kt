@@ -75,7 +75,8 @@ class AccessibilityAndRtlTest {
                     TelegravityShell(
                         navController = navController,
                         currentDestination = destination,
-                        onSignedOut = {}
+                        onSignedOut = {},
+                        demoMode = false
                     )
                 }
             }

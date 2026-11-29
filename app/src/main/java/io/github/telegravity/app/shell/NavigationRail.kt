@@ -52,7 +52,8 @@ import io.github.telegravity.core.designsystem.theme.GravitySpacing
 fun NavigationRail(
     currentDestination: TelegravityDestination,
     onDestinationSelected: (TelegravityDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    demoMode: Boolean = false
 ) {
     val railLabel = stringResource(R.string.navigation_rail)
     val firstItemFocusRequester = remember { FocusRequester() }
@@ -73,6 +74,20 @@ fun NavigationRail(
                 selected = destination == currentDestination,
                 onClick = { onDestinationSelected(destination) },
                 focusRequester = if (index == 0) firstItemFocusRequester else null
+            )
+        }
+        if (demoMode) {
+            Spacer(Modifier.height(GravitySpacing.md))
+            Text(
+                text = stringResource(R.string.demo_mode_badge),
+                style = MaterialTheme.typography.labelMedium,
+                color = GravityColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("demo_badge")
             )
         }
     }

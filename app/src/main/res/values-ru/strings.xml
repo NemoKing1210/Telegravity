@@ -10,4 +10,5 @@
 
     <string name="navigation_rail">Основная навигация</string>
     <string name="shell_loading">Подготовка Telegravity…</string>
+    <string name="demo_mode_badge">Демо-режим</string>
 </resources>

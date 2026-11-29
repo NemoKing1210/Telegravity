@@ -20,7 +20,8 @@ fun TelegravityShell(
     navController: NavHostController,
     currentDestination: TelegravityDestination,
     onSignedOut: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    demoMode: Boolean = false
 ) {
     BackHandler(enabled = currentDestination != TelegravityDestination.Home) {
         navController.navigate(TelegravityDestination.Home.route) {
@@ -37,6 +38,7 @@ fun TelegravityShell(
     ) {
         NavigationRail(
             currentDestination = currentDestination,
+            demoMode = demoMode,
             onDestinationSelected = { destination ->
                 navController.navigate(destination.route) {
                     popUpTo(TelegravityDestination.Home.route) { saveState = true }

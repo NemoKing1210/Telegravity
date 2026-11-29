@@ -90,7 +90,19 @@ class ShellNavigationTest {
         }
     }
 
-    private fun showShell() {
+    @Test
+    fun demoBadgeIsShownWhenDemoIsActive() {
+        showShell(demoMode = true)
+        composeRule.onNodeWithTag("demo_badge").assertIsDisplayed()
+    }
+
+    @Test
+    fun demoBadgeIsHiddenWhenDemoIsInactive() {
+        showShell(demoMode = false)
+        composeRule.onNodeWithTag("demo_badge").assertDoesNotExist()
+    }
+
+    private fun showShell(demoMode: Boolean = false) {
         composeRule.setContent {
             GravityTheme {
                 val navController = rememberNavController()
@@ -100,7 +112,8 @@ class ShellNavigationTest {
                 TelegravityShell(
                     navController = navController,
                     currentDestination = destination,
-                    onSignedOut = {}
+                    onSignedOut = {},
+                    demoMode = demoMode
                 )
             }
         }
