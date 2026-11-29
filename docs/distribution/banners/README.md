@@ -21,14 +21,14 @@ unusual density still resolves `android:banner`, which the manifest references.
 
 ## Design
 
-The artwork reuses the design tokens: background `#08090C`, lower bar `#12141A`, accent
-`#7C9CFF`, primary text `#F2F4FA`, secondary text `#BFD0FF`. The mark is an orbital circle
-with a play triangle; the wordmark is "Telegravity"; the tagline is localized. No Telegram
-wordmark, logo or brand colour is used — see
-[`../../legal/telegram-terms-compliance.md`](../../legal/telegram-terms-compliance.md).
+The banner pairs a left-aligned Telegravity wordmark and localized tagline with an
+orbital G on the right. The mark uses ice blue (`#E3ECFF`) and mint (`#82E2D5`) on a
+dark blue field. The same shape and colors appear in the
+[adaptive icon foreground](../../../app/src/main/res/drawable/ic_launcher_foreground.xml).
+See the [Telegram branding requirements](../../legal/telegram-terms-compliance.md).
 
 ## Regenerating
 
-The images are produced from this description with any 2D editor; there is no build step.
-Keep the 320 × 180 size, the token colours above and the name text inside the safe area
-(24 px margin), then refresh both the files here and the four drawable copies.
+Export each localized composition as a 320 × 180 PNG. Keep the wordmark and tagline at
+least 24 px from the edges and keep the orbital tracks clear of the text. Copy each export
+unchanged to its two matching drawable locations.
