@@ -270,7 +270,7 @@ These are provisional acceptance targets, not measured claims. Establish baselin
 | Device | Xiaomi TV Stick 4K, TV emulator, additional ARM device when available |
 | Security | Secret scanning, log redaction, backup exclusions, release signature, account separation |
 
-Use fake repositories and deterministic coroutine test dispatchers. CI must not require real Telegram credentials for normal PRs. Real-account tests are opt-in, use dedicated test accounts and synthetic or consented media, never personal chats. Document manual test scripts and fixtures. Target at least 80% line coverage for pure domain and critical state-machine code as a guideline; prioritize meaningful branch coverage for security and media. Do not claim tests passed unless executed.
+Use fake repositories and deterministic coroutine test dispatchers. CI must not require real Telegram credentials for normal PRs. Real-account tests are opt-in, use dedicated test accounts and synthetic or consented media, never personal chats. Document manual test scripts and fixtures. Target at least 80% line coverage for pure domain and critical state-machine code as a guideline; prioritize meaningful branch coverage for security and media. Do not claim tests passed unless executed. Debug builds without credentials run a scripted demo session for UI work, documented in `docs/development/getting-started.md`; release builds contain no demo code.
 
 ## 12. Delivery roadmap and acceptance gates
 

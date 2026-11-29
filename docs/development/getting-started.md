@@ -110,6 +110,37 @@ Release builds need a maintainer-owned keystore; follow
 [`release-signing.md`](release-signing.md). Never commit signing material. Without it
 `:app:assembleRelease` still compiles but produces an unsigned, non-installable APK.
 
+## Demo mode (debug builds only)
+
+A debug build without `telegram.apiId`/`telegram.apiHash` runs a scripted demo session
+instead of TDLib, so the whole UI can be exercised before credentials exist. Demo mode
+answers the same TDLib-shaped requests the data layer already sends, which means the real
+stores, mappers, repositories, view models and screens are what you are testing — not a
+parallel fake UI.
+
+```bash
+gradlew.bat :app:assembleDebug                     # demo on: no credentials configured
+gradlew.bat :app:assembleDebug -Ptelegravity.demo=true   # force demo on
+gradlew.bat :app:assembleDebug -Ptelegravity.demo=false  # force demo off
+```
+
+Passing `-Ptelegravity.demo=false` also disables it when credentials are missing; the app then
+reports the configuration error during authentication, as before. A value other than `true`
+or `false` fails the build.
+
+What the demo simulates: onboarding and sign-in (phone/code, password, registration, and a
+QR link that confirms itself after a moment), five chats across every filter including the
+archive, message history, in-chat search, photo, video, audio and document messages, the
+Media3 player with two audio tracks and subtitles, favorites, continue-watching progress,
+library, settings, and account add/switch/remove. Logout returns to sign-in; logging back in
+returns to the shell. The rail shows a "Demo mode" badge so the build is never mistaken for
+real content.
+
+All demo content is synthetic. The photo, audio and document are generated on device under
+`filesDir/tdlib/files/demo`; the short MP4 in `app/src/debug/assets/demo/` is the one
+committed fixture. Demo code, resources and the fixture are debug-only: release builds
+contain no demo session and no fixture.
+
 ## Next steps
 
 - Read `docs/architecture/overview.md` and `docs/architecture/module-boundaries.md`.

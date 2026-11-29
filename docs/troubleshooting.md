@@ -27,6 +27,7 @@ Commands assume the repository root.
 | Search returns nothing for text you know exists | The in-chat search calls TDLib `searchChatMessages`, which needs a connection. With "Media only" enabled only photo and video messages match. |
 | Cache clear leaves files behind | Clearing uses TDLib `optimizeStorage`; Telegram decides what can be evicted, so recently used files may remain. |
 | After logout the chat list is still visible | Logout waits for the signed-out TDLib state and clears local account data; if the state never arrives the app reports an error instead of pretending success. |
+| The app shows demo chats after credentials were added | The debug APK was built before the credentials existed, or demo mode was forced on. Rebuild after setting both `telegram.apiId` and `telegram.apiHash` in `local.properties`, or build with `-Ptelegravity.demo=false`. A "Demo mode" badge in the rail means the demo session is active. |
 
 ## Tests on an emulator
 
