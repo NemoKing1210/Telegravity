@@ -131,15 +131,18 @@ or `false` fails the build.
 What the demo simulates: onboarding and sign-in (phone/code, password, registration, and a
 QR link that confirms itself after a moment), five chats across every filter including the
 archive, message history, in-chat search, photo, video, audio and document messages, the
-Media3 player with two audio tracks and subtitles, favorites, continue-watching progress,
-library, settings, and account add/switch/remove. Logout returns to sign-in; logging back in
-returns to the shell. The rail shows a "Demo mode" badge so the build is never mistaken for
-real content.
+Media3 player and its tracks panel with the fixture's two audio tracks, favorites,
+continue-watching progress, library, settings, and account add/switch/remove. The fixture also
+carries a `mov_text` subtitle track, but the Media3 version in this project does not currently
+offer it in the tracks panel, so subtitle selection is not exercised by the demo. Logout
+returns to sign-in; logging back in returns to the shell. The rail shows a "Demo mode" badge so
+the build is never mistaken for real content.
 
 All demo content is synthetic. The photo, audio and document are generated on device under
 `filesDir/tdlib/files/demo`; the short MP4 in `app/src/debug/assets/demo/` is the one
-committed fixture. Demo code, resources and the fixture are debug-only: release builds
-contain no demo session and no fixture.
+committed fixture. Demo activation, the demo session and the fixture are debug-only: a release
+build has no `DEMO_MODE` flag, no demo session binding and no fixture, so demo mode cannot be
+turned on there.
 
 ## Next steps
 
