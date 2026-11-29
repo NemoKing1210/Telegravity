@@ -103,9 +103,12 @@ internal class DemoContent(
         put("title", chat.title)
         put("unread_count", chat.unreadCount)
         put("type", chat.type)
-        put("chat_lists", buildJsonArray {
-            chat.listTypes.forEach { list -> add(buildJsonObject { put("@type", list) }) }
-        })
+        put(
+            "chat_lists",
+            buildJsonArray {
+                chat.listTypes.forEach { list -> add(buildJsonObject { put("@type", list) }) }
+            }
+        )
         put("last_message", messageJson(chat.messages.last()))
     }
 
@@ -169,24 +172,36 @@ internal class DemoContent(
     private fun mediaMessages(): List<DemoMessage> = listOf(
         demoMessage(MEDIA_ID, 1, 6, textContent(strings.mediaText), null, strings.mediaText),
         demoMessage(
-            MEDIA_ID, 2, 5,
+            MEDIA_ID,
+            2,
+            5,
             photoContent(strings.photoCaption, PHOTO_FILE_ID, PHOTO_BYTES),
-            DemoMediaKind.PHOTO, strings.photoCaption
+            DemoMediaKind.PHOTO,
+            strings.photoCaption
         ),
         demoMessage(
-            MEDIA_ID, 3, 4,
+            MEDIA_ID,
+            3,
+            4,
             videoContent(strings.videoCaption, VIDEO_FILE_ID, VIDEO_BYTES),
-            DemoMediaKind.VIDEO, strings.videoCaption
+            DemoMediaKind.VIDEO,
+            strings.videoCaption
         ),
         demoMessage(
-            MEDIA_ID, 4, 3,
+            MEDIA_ID,
+            4,
+            3,
             audioContent(strings.audioCaption, AUDIO_FILE_ID, AUDIO_BYTES),
-            DemoMediaKind.AUDIO, strings.audioCaption
+            DemoMediaKind.AUDIO,
+            strings.audioCaption
         ),
         demoMessage(
-            MEDIA_ID, 5, 2,
+            MEDIA_ID,
+            5,
+            2,
             documentContent(strings.documentCaption, DOCUMENT_FILE_ID, DOCUMENT_BYTES),
-            DemoMediaKind.DOCUMENT, strings.documentCaption
+            DemoMediaKind.DOCUMENT,
+            strings.documentCaption
         ),
         demoMessage(MEDIA_ID, 6, 1, textContent(strings.mediaText), null, strings.mediaText)
     )

@@ -27,10 +27,8 @@ abstract class DemoSessionOptionalModule {
 object SessionModule {
     @Provides
     @Singleton
-    fun provideTelegramSession(
-        runtime: SessionRuntime,
-        demo: Optional<DemoSessionProvider>
-    ): TelegramSession = selectedSession(runtime, demo.orElse(null))
+    fun provideTelegramSession(runtime: SessionRuntime, demo: Optional<DemoSessionProvider>): TelegramSession =
+        selectedSession(runtime, demo.orElse(null))
 }
 
 /** Disabled or absent demo always falls back to the real TDLib runtime. */
