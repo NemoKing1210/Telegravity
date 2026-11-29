@@ -1,10 +1,16 @@
 package io.github.telegravity.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -37,6 +43,13 @@ internal fun ProxySection(
     onTest: () -> Unit,
     firstFocus: FocusRequester? = null
 ) {
+    var wasEditing by remember { mutableStateOf(editor.editing) }
+    LaunchedEffect(editor.editing) {
+        if (wasEditing != editor.editing) {
+            firstFocus?.requestFocus()
+            wasEditing = editor.editing
+        }
+    }
     SectionTitle(stringResource(R.string.settings_proxy_title))
     if (editor.editing) {
         ProxyEditor(editor, onClose, onEdit, onSave, onTest, firstFocus)
@@ -77,6 +90,7 @@ private fun ProxySummary(proxy: ProxyConfig, onOpen: () -> Unit, firstFocus: Foc
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProxyEditor(
     editor: ProxyEditorUiState,
@@ -86,20 +100,26 @@ private fun ProxyEditor(
     onTest: () -> Unit,
     firstFocus: FocusRequester?
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
         ProxyMode.entries.forEach { mode ->
             ChoiceOption(
                 label = stringResource(proxyModeText(mode)),
                 selected = editor.draft.mode == mode,
                 tag = "settings_proxy_mode_${mode.name.lowercase()}",
-                focusRequester = firstFocus.takeIf { mode == ProxyMode.entries.first() },
+                focusRequester = firstFocus.takeIf { mode == editor.draft.mode },
                 onClick = { onEdit(editor.draft.copy(mode = mode)) }
             )
         }
     }
     ProxyFields(editor.draft, onEdit)
     ProxyStatusLines(editor)
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
         EditorButton(
             text = stringResource(R.string.settings_proxy_save),
             tag = "settings_proxy_save",

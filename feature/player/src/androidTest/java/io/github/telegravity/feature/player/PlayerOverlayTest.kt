@@ -86,7 +86,8 @@ class PlayerOverlayTest {
                 loading = false,
                 media = video(),
                 durationMs = 100_000,
-                positionMs = 10_000
+                positionMs = 10_000,
+                canSeek = true
             ),
             actions
         )
@@ -109,7 +110,10 @@ class PlayerOverlayTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun aFocusedTimelineKeepsTheControlsOnScreen() {
-        show(PlayerUiState(loading = false, media = video(), isPlaying = true, durationMs = 100_000), mutableListOf())
+        show(
+            PlayerUiState(loading = false, media = video(), isPlaying = true, durationMs = 100_000, canSeek = true),
+            mutableListOf()
+        )
         leaveTouchMode()
         composeRule.onNodeWithTag("player_timeline").performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.waitForIdle()

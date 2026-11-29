@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_qr_phone_pending">Phone sign-in is unavailable while Telegram is waiting for QR confirmation.</string>
     <string name="onboarding_title">Welcome</string>
     <string name="onboarding_privacy_title">Privacy first</string>
     <string name="onboarding_privacy_body">Telegravity is an unofficial client that uses the official Telegram API. It connects directly to Telegram. No analytics, no ads, no intermediary servers.</string>

@@ -99,7 +99,7 @@ class SearchViewModelTest {
         assertEquals(1, viewModel.state.value.results.size)
 
         viewModel.onAction(SearchAction.Clear)
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals("", viewModel.state.value.query)
         assertTrue(viewModel.state.value.results.isEmpty())

@@ -13,9 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -42,6 +40,7 @@ import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityFocusSurface
 import io.github.telegravity.core.designsystem.component.GravityListRow
+import io.github.telegravity.core.designsystem.component.GravityQueryInput
 import io.github.telegravity.core.designsystem.component.chatInitials
 import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
@@ -81,7 +80,7 @@ fun SearchContent(
     // Entry focus sits in the field so the remote can type immediately, unless the user is
     // coming back to results they had already focused.
     LaunchedEffect(Unit) {
-        if (focusMemory.key !in state.results.map { it.id.value }) {
+        if (focusMemory.key !in state.results.map { it.id.value.toString() }) {
             runCatching { fieldFocus.requestFocus() }
         }
     }
@@ -109,8 +108,12 @@ fun SearchContent(
         SearchField(
             state = state,
             focusRequester = fieldFocus,
-            onValueChange = { onAction(SearchAction.QueryChanged(it)) },
+            onValueChange = {
+                focusMemory.clear()
+                onAction(SearchAction.QueryChanged(it))
+            },
             onClear = {
+                focusMemory.clear()
                 onAction(SearchAction.Clear)
                 runCatching { fieldFocus.requestFocus() }
             }
@@ -134,6 +137,7 @@ private fun SearchField(
     onClear: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.search_field_label)
     GravityFocusSurface(
         focused = focused,
         background = GravityColors.SurfaceElevated,
@@ -148,12 +152,10 @@ private fun SearchField(
                     .padding(start = GravitySpacing.md)
                     .width(GravityDimens.iconSize)
             )
-            BasicTextField(
-                value = state.query,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = GravityColors.TextPrimary),
-                cursorBrush = SolidColor(GravityColors.Accent),
+            GravityQueryInput(
+                query = state.query,
+                label = label,
+                onQueryChange = onValueChange,
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = GravitySpacing.md, vertical = GravitySpacing.sm)
@@ -186,7 +188,7 @@ private fun SearchField(
 @Composable
 private fun Results(state: SearchUiState, onOpenChat: (ChatId) -> Unit, focusMemory: GravityFocusMemory) {
     val listState = rememberLazyListState()
-    val keys = state.results.map { it.id.value }
+    val keys = state.results.map { it.id.value.toString() }
     var restored by remember { mutableStateOf(false) }
     LaunchedEffect(keys) {
         if (!restored && keys.isNotEmpty()) {
@@ -212,12 +214,12 @@ private fun Results(state: SearchUiState, onOpenChat: (ChatId) -> Unit, focusMem
             verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
             contentPadding = PaddingValues(bottom = GravitySpacing.lg)
         ) {
-            items(items = state.results, key = { it.id.value }) { chat ->
+            itemsIndexed(items = state.results, key = { _, chat -> chat.id.value.toString() }) { index, chat ->
                 ResultRow(
                     chat = chat,
                     onClick = { onOpenChat(chat.id) },
                     modifier = Modifier
-                        .then(focusMemory.focused(chat.id.value))
+                        .then(focusMemory.focused(chat.id.value.toString(), index))
                         .testTag("search_result_${chat.id.value}")
                 )
             }

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.telegravity.app.demo.DemoSessionProvider
+import io.github.telegravity.core.domain.AccountRepository
 import io.github.telegravity.core.domain.AuthRepository
 import io.github.telegravity.core.model.AuthState
 import java.util.Optional
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -20,11 +22,16 @@ import kotlinx.coroutines.flow.stateIn
 @HiltViewModel
 class RootViewModel @Inject constructor(
     auth: AuthRepository,
+    accounts: AccountRepository,
     demo: Optional<DemoSessionProvider>
 ) : ViewModel() {
 
     /** True when this build runs the scripted demo session; release graphs never do. */
     val demoMode: Boolean = demo.orElse(null)?.isEnabled == true
+
+    val activeSlot: StateFlow<String?> = accounts.activeSlot
+        .map<String, String?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val authState: StateFlow<AuthState> = auth.authState.stateIn(
         scope = viewModelScope,

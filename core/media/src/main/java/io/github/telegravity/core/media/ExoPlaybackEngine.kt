@@ -57,6 +57,11 @@ class ExoPlaybackEngine(
     override val durationMs: Long
         get() = player.duration.takeIf { it > 0L } ?: 0L
 
+    override val isSeekable: Boolean
+        get() = player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM) &&
+            player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) &&
+            player.isCurrentMediaItemSeekable
+
     override val buffering: Boolean
         get() = player.playbackState == Player.STATE_BUFFERING
 

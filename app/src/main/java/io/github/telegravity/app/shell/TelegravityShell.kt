@@ -2,6 +2,8 @@ package io.github.telegravity.app.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,7 +12,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.telegravity.app.navigation.TelegravityDestination
@@ -34,6 +44,13 @@ fun TelegravityShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val mode = ShellPolicy.modeFor(route)
+    val selectedRailFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
+    val towardRail = if (LocalLayoutDirection.current == LayoutDirection.Ltr) {
+        FocusDirection.Left
+    } else {
+        FocusDirection.Right
+    }
 
     BackHandler(enabled = mode == ShellMode.RAIL && currentDestination != TelegravityDestination.Home) {
         navController.navigate(TelegravityDestination.Home.route) {
@@ -55,21 +72,43 @@ fun TelegravityShell(
             NavigationRail(
                 currentDestination = currentDestination,
                 demoMode = demoMode,
+                selectedFocus = selectedRailFocus,
+                contentFocus = contentFocus,
                 onDestinationSelected = { destination ->
-                    navController.navigate(destination.route) {
-                        popUpTo(TelegravityDestination.Home.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                    if (destination == currentDestination) {
+                        contentFocus.requestFocus()
+                    } else {
+                        navController.navigate(destination.route) {
+                            popUpTo(TelegravityDestination.Home.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 }
             )
         }
-        TelegravityNavHost(
-            navController = navController,
-            onSignedOut = onSignedOut,
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-        )
+                .focusProperties {
+                    onExit = {
+                        if (mode == ShellMode.RAIL && requestedFocusDirection == towardRail) {
+                            selectedRailFocus.requestFocus()
+                        }
+                    }
+                }
+                .focusGroup()
+        ) {
+            TelegravityNavHost(
+                navController = navController,
+                onSignedOut = onSignedOut,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusRequester(contentFocus)
+                    .focusRestorer()
+                    .focusGroup()
+            )
+        }
     }
 }

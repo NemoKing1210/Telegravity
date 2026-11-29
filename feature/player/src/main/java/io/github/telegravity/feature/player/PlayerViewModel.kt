@@ -64,14 +64,18 @@ data class PlayerUiState(
     val speed: Float = 1f,
     val scale: PlayerScale = PlayerScale.FIT,
     val speedOptions: List<Float> = PLAYER_SPEED_STEPS,
-    val resumePrompt: ResumePrompt? = null
+    val resumePrompt: ResumePrompt? = null,
+    val canSeek: Boolean = false
 ) {
     val hasTracks: Boolean
         get() = audioTracks.size > 1 || textTracks.isNotEmpty()
 
+    val isActivelyPlaying: Boolean
+        get() = isPlaying && !buffering && !loading && error == null
+
     /** Without a known duration there is no honest timeline target or absolute seek. */
     val isSeekable: Boolean
-        get() = durationMs > 0L
+        get() = canSeek && durationMs > 0L && error == null && !loading
 }
 
 sealed interface PlayerAction {
@@ -303,6 +307,7 @@ class PlayerViewModel @Inject constructor(
                     state.copy(
                         positionMs = current.positionMs,
                         durationMs = duration,
+                        canSeek = current.isSeekable,
                         isPlaying = current.isPlaying,
                         buffering = current.buffering,
                         error = current.playbackError?.let {
@@ -323,6 +328,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun toggleFavorite() {
         val mediaKey = key ?: return
+        if (_state.value.media?.canBeSaved != true) return
         val target = !_state.value.isFavorite
         viewModelScope.launch {
             favorites.setFavorite(mediaKey, target)
@@ -406,6 +412,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun seekBy(deltaMs: Long) {
         val current = engine ?: return
+        if (!current.isSeekable) return
         val duration = current.durationMs.takeIf { it > 0L } ?: _state.value.durationMs
         val upper = if (duration > 0L) duration else Long.MAX_VALUE
         val target = (current.positionMs + deltaMs).coerceIn(0L, upper)
@@ -416,6 +423,7 @@ class PlayerViewModel @Inject constructor(
     /** Commits the absolute position chosen on the timeline, clamped to the known duration. */
     private fun seekTo(positionMs: Long) {
         val current = engine ?: return
+        if (!current.isSeekable) return
         val duration = current.durationMs.takeIf { it > 0L } ?: _state.value.durationMs
         val target = if (duration > 0L) {
             positionMs.coerceIn(0L, duration)

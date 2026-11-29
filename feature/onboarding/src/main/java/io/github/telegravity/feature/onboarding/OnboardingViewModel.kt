@@ -177,7 +177,9 @@ class OnboardingViewModel @Inject constructor(
 
     private fun openQr() {
         _state.update { it.copy(pane = OnboardingPane.QR, error = null) }
-        command { auth.requestQrCode() }
+        if (_state.value.authState !is AuthState.WaitQrConfirmation) {
+            command { auth.requestQrCode() }
+        }
     }
 
     private fun submitPhone() {

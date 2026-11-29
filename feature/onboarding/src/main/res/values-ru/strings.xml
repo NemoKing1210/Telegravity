@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="onboarding_qr_phone_pending">Вход по номеру недоступен, пока Telegram ожидает подтверждения QR-кода.</string>
     <string name="onboarding_title">Добро пожаловать</string>
     <string name="onboarding_privacy_title">Конфиденциальность прежде всего</string>
     <string name="onboarding_privacy_body">Telegravity — неофициальный клиент, который использует официальный API Telegram и подключается напрямую к Telegram. Без аналитики, рекламы и посредников.</string>

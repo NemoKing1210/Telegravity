@@ -57,7 +57,7 @@ class SearchViewModel @Inject constructor(
         SearchUiState(
             query = raw,
             // A pending query never keeps the previous query's rows selectable.
-            results = if (pending) emptyList() else resultsFor(debounced, allChats),
+            results = if (trimmed == debounced) resultsFor(debounced, allChats) else emptyList(),
             searching = pending
         )
     }.stateIn(

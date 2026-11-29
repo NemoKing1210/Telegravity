@@ -25,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -59,7 +62,9 @@ fun NavigationRail(
     currentDestination: TelegravityDestination,
     onDestinationSelected: (TelegravityDestination) -> Unit,
     modifier: Modifier = Modifier,
-    demoMode: Boolean = false
+    demoMode: Boolean = false,
+    selectedFocus: FocusRequester,
+    contentFocus: FocusRequester
 ) {
     val railLabel = stringResource(R.string.navigation_rail)
     val metrics = currentGravityMetrics(railVisible = true)
@@ -77,7 +82,10 @@ fun NavigationRail(
             RailItem(
                 destination = destination,
                 selected = destination == currentDestination,
-                onClick = { onDestinationSelected(destination) }
+                onClick = { onDestinationSelected(destination) },
+                modifier = Modifier
+                    .then(if (destination == currentDestination) Modifier.focusRequester(selectedFocus) else Modifier)
+                    .focusProperties { end = contentFocus }
             )
             Spacer(Modifier.height(2.dp))
         }
@@ -98,7 +106,12 @@ fun NavigationRail(
 }
 
 @Composable
-private fun RailItem(destination: TelegravityDestination, selected: Boolean, onClick: () -> Unit) {
+private fun RailItem(
+    destination: TelegravityDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var focused by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -111,7 +124,7 @@ private fun RailItem(destination: TelegravityDestination, selected: Boolean, onC
         pressed = pressed,
         selected = selected,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             // The rail only moves focus in this handler; clicking is what navigates.
@@ -154,7 +167,7 @@ private fun RailItem(destination: TelegravityDestination, selected: Boolean, onC
                 text = stringResource(destination.labelRes),
                 style = MaterialTheme.typography.labelLarge,
                 color = tint,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

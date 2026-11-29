@@ -69,7 +69,7 @@ fun GravityConfirmDialog(
                 style = MaterialTheme.typography.bodyLarge,
                 color = GravityColors.TextSecondary
             )
-            if (runningLabel != null) {
+            if (running && runningLabel != null) {
                 Text(
                     text = runningLabel,
                     style = MaterialTheme.typography.labelLarge,

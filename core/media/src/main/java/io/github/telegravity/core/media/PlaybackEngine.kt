@@ -24,6 +24,7 @@ interface PlaybackEngine {
     val isPlaying: Boolean
     val positionMs: Long
     val durationMs: Long
+    val isSeekable: Boolean
     val buffering: Boolean
     val playbackError: String?
     val audioTracks: List<PlaybackTrack>

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +29,7 @@ import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedPanel(state: PlayerUiState, selectedFocus: FocusRequester, onSelect: (Float) -> Unit) {
     LaunchedEffect(Unit) { runCatching { selectedFocus.requestFocus() } }
@@ -37,7 +40,10 @@ internal fun SpeedPanel(state: PlayerUiState, selectedFocus: FocusRequester, onS
             style = MaterialTheme.typography.labelLarge,
             color = GravityColors.TextSecondary
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+        ) {
             state.speedOptions.forEach { speed ->
                 GravityChip(
                     label = stringResource(R.string.player_speed_value, speedLabel(speed)),

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.OptIn
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -49,6 +46,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,8 +57,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
@@ -109,7 +109,9 @@ fun PlayerContent(
     val promptFocus = remember { FocusRequester() }
     val surfaceFocus = remember { FocusRequester() }
     val promptVisible = state.resumePrompt != null
-    val playing = state.isPlaying && !state.loading && state.error == null
+    val hasError = state.error != null
+    val playable = state.media?.kind?.isPlayable() == true
+    val playing = state.isActivelyPlaying
     // Modal states, a focused timeline and a pending seek all suspend the four-second hide.
     val canAutoHide = playing && !state.tracksVisible && !promptVisible &&
         !timelineFocused && !optionsOpen && seekTargetMs == null
@@ -123,7 +125,7 @@ fun PlayerContent(
 
     PlayerBackHandler(
         seekTargetMs = seekTargetMs,
-        optionsLayerOpen = optionsOpen || state.tracksVisible,
+        optionsLayerOpen = !hasError && (optionsOpen || state.tracksVisible),
         primaryFocus = primaryFocus,
         onCancelSeek = { seekTargetMs = null },
         onBack = onBack
@@ -132,7 +134,7 @@ fun PlayerContent(
     AutoHideOverlay(canAutoHide = canAutoHide, interaction = interaction) {
         controlsVisible = false
     }
-    LaunchedEffect(overlayVisible, promptVisible) {
+    LaunchedEffect(overlayVisible, promptVisible, hasError, playable) {
         if (!overlayVisible) {
             return@LaunchedEffect
         }
@@ -151,11 +153,11 @@ fun PlayerContent(
                 false
             }
     ) {
-        PlayerMediaArea(state, platformPlayer, dispatch, Modifier.fillMaxSize())
+        PlayerMediaArea(state, platformPlayer, dispatch, primaryFocus, Modifier.fillMaxSize())
         if (!overlayVisible) {
             HiddenKeySurface(surfaceFocus, onReveal = { controlsVisible = true })
         }
-        if (overlayVisible) {
+        if (overlayVisible && !promptVisible) {
             PlayerOverlay(
                 state = state,
                 onAction = dispatch,
@@ -210,6 +212,7 @@ private fun PlayerMediaArea(
     state: PlayerUiState,
     platformPlayer: Any?,
     onAction: (PlayerAction) -> Unit,
+    retryFocus: FocusRequester,
     modifier: Modifier = Modifier
 ) {
     Box(modifier) {
@@ -217,6 +220,7 @@ private fun PlayerMediaArea(
             state.error != null -> ErrorPane(
                 error = state.error,
                 fallbackAvailable = state.fallbackAvailable,
+                retryFocus = retryFocus,
                 onRetry = { onAction(PlayerAction.Retry) },
                 onDownloadAndPlay = { onAction(PlayerAction.DownloadAndPlay) }
             )
@@ -298,13 +302,17 @@ private fun PlayerOverlay(
                 checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             GravityCard(
                 onClick = { backDispatcher.onBackPressed() },
-                modifier = Modifier.testTag("player_back")
+                modifier = Modifier
+                    .then(
+                        if (state.error == null && state.media?.kind?.isPlayable() != true) {
+                            Modifier.focusRequester(primaryFocus)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .testTag("player_back")
             ) {
-                Text(
-                    text = stringResource(R.string.player_back),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
+                PlayerControlLabel(R.string.player_back, DsR.drawable.gravity_ic_back)
             }
             Spacer(Modifier.width(GravitySpacing.md))
             Text(
@@ -319,7 +327,7 @@ private fun PlayerOverlay(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (state.media?.kind?.isPlayable() == true) {
+        if (state.error == null && state.media?.kind?.isPlayable() == true) {
             Spacer(Modifier.height(GravitySpacing.md))
             SeekTimeline(
                 state = state,
@@ -334,132 +342,8 @@ private fun PlayerOverlay(
         } else {
             Spacer(Modifier.height(GravitySpacing.md))
         }
-        Options(
-            state = state,
-            onAction = onAction,
-            primaryFocus = primaryFocus,
-            onOptionsOpenChanged = onOptionsOpenChanged
-        )
-    }
-}
-
-/**
- * The timeline keeps an uncommitted target in the presentation layer: Left/Right adjust it, OK
- * commits it through [PlayerAction.SeekTo], and Back (handled by the caller) cancels it. Without
- * a known duration it degrades to honest progress with no focus target.
- */
-@Composable
-private fun SeekTimeline(
-    state: PlayerUiState,
-    targetMs: Long?,
-    onTargetChange: (Long?) -> Unit,
-    onFocusChanged: (Boolean) -> Unit,
-    onSeekTo: (PlayerAction) -> Unit
-) {
-    val duration = state.durationMs
-    val shown = targetMs ?: state.positionMs
-    Column(modifier = Modifier.fillMaxWidth()) {
-        TimelineTrack(
-            state = state,
-            targetMs = targetMs,
-            onTargetChange = onTargetChange,
-            onFocusChanged = onFocusChanged,
-            onSeekTo = onSeekTo
-        )
-        Text(
-            text = stringResource(
-                R.string.player_time,
-                DateUtils.formatElapsedTime(shown / 1000L),
-                DateUtils.formatElapsedTime(duration / 1000L)
-            ),
-            modifier = Modifier.testTag("player_time"),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (targetMs != null) GravityColors.Accent else GravityColors.TextSecondary
-        )
-        if (targetMs != null) {
-            Text(
-                text = stringResource(R.string.player_seek_hint),
-                modifier = Modifier.testTag("player_seek_hint"),
-                style = MaterialTheme.typography.labelMedium,
-                color = GravityColors.TextSecondary
-            )
-        }
-    }
-}
-
-/** The focusable bar: a remote adjusts the uncommitted target and OK commits it. */
-@Composable
-private fun TimelineTrack(
-    state: PlayerUiState,
-    targetMs: Long?,
-    onTargetChange: (Long?) -> Unit,
-    onFocusChanged: (Boolean) -> Unit,
-    onSeekTo: (PlayerAction) -> Unit
-) {
-    val duration = state.durationMs
-    val shown = targetMs ?: state.positionMs
-    val fraction = if (duration > 0L) {
-        (shown.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(GravityDimens.minFocusableTarget)
-            .then(
-                if (state.isSeekable) {
-                    Modifier
-                        .focusable()
-                        .onFocusChanged {
-                            onFocusChanged(it.isFocused)
-                            if (!it.isFocused) {
-                                onTargetChange(null)
-                            }
-                        }
-                        .onKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) {
-                                return@onKeyEvent false
-                            }
-                            val base = targetMs ?: state.positionMs
-                            when (event.key) {
-                                Key.DirectionLeft -> {
-                                    onTargetChange((base - SEEK_STEP_MS).coerceIn(0L, duration))
-                                    true
-                                }
-                                Key.DirectionRight -> {
-                                    onTargetChange((base + SEEK_STEP_MS).coerceIn(0L, duration))
-                                    true
-                                }
-                                Key.DirectionCenter, Key.Enter -> {
-                                    targetMs?.let { target ->
-                                        onSeekTo(PlayerAction.SeekTo(target))
-                                        onTargetChange(null)
-                                    }
-                                    true
-                                }
-                                else -> false
-                            }
-                        }
-                        .testTag("player_timeline")
-                } else {
-                    Modifier.testTag("player_timeline_unavailable")
-                }
-            ),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(GravitySpacing.xs)
-                .background(GravityColors.SurfaceElevated)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .background(GravityColors.Accent)
-            )
+        if (state.error == null) {
+            Options(state, onAction, onOptionsOpenChanged)
         }
     }
 }
@@ -468,15 +352,13 @@ private fun TimelineTrack(
 @Composable
 private fun TransportRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, primaryFocus: FocusRequester) {
     Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-        GravityCard(
-            onClick = { onAction(PlayerAction.SeekBy(-SEEK_STEP_MS)) },
-            modifier = Modifier.testTag("player_rewind")
-        ) {
-            Text(
-                text = stringResource(R.string.player_rewind),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
-            )
+        if (state.isSeekable) {
+            GravityCard(
+                onClick = { onAction(PlayerAction.SeekBy(-SEEK_STEP_MS)) },
+                modifier = Modifier.testTag("player_rewind")
+            ) {
+                PlayerControlLabel(R.string.player_rewind, DsR.drawable.gravity_ic_rewind)
+            }
         }
         GravityCard(
             onClick = { onAction(PlayerAction.TogglePlay) },
@@ -484,23 +366,18 @@ private fun TransportRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit,
                 .testTag("player_toggle")
                 .focusRequester(primaryFocus)
         ) {
-            Text(
-                text = stringResource(
-                    if (state.isPlaying) R.string.player_pause else R.string.player_play
-                ),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
+            PlayerControlLabel(
+                if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                if (state.isPlaying) DsR.drawable.gravity_ic_pause else DsR.drawable.gravity_ic_play
             )
         }
-        GravityCard(
-            onClick = { onAction(PlayerAction.SeekBy(SEEK_STEP_MS)) },
-            modifier = Modifier.testTag("player_forward")
-        ) {
-            Text(
-                text = stringResource(R.string.player_forward),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextPrimary
-            )
+        if (state.isSeekable) {
+            GravityCard(
+                onClick = { onAction(PlayerAction.SeekBy(SEEK_STEP_MS)) },
+                modifier = Modifier.testTag("player_forward")
+            ) {
+                PlayerControlLabel(R.string.player_forward, DsR.drawable.gravity_ic_forward)
+            }
         }
         if (state.buffering) {
             Text(
@@ -513,18 +390,33 @@ private fun TransportRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit,
     }
 }
 
+@Composable
+private fun PlayerControlLabel(labelRes: Int, iconRes: Int) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = GravityColors.TextPrimary,
+            modifier = Modifier.width(GravityDimens.iconSize)
+        )
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = GravityColors.TextPrimary
+        )
+    }
+}
+
 /**
  * Secondary options reached by Down from transport. Each launcher shows its current value, a
  * choice panel returns focus to the launcher when it closes, and Back closes an open panel
  * before the route is left.
  */
 @Composable
-private fun Options(
-    state: PlayerUiState,
-    onAction: (PlayerAction) -> Unit,
-    primaryFocus: FocusRequester,
-    onOptionsOpenChanged: (Boolean) -> Unit
-) {
+private fun Options(state: PlayerUiState, onAction: (PlayerAction) -> Unit, onOptionsOpenChanged: (Boolean) -> Unit) {
     val playable = state.media?.kind?.isPlayable() == true
     var panel by remember { mutableStateOf<PlayerPanel?>(null) }
     val tracksFocus = remember { FocusRequester() }
@@ -553,7 +445,6 @@ private fun Options(
         OptionLaunchers(
             state = state,
             playable = playable,
-            primaryFocus = primaryFocus,
             tracksFocus = tracksFocus,
             speedFocus = speedFocus,
             scaleFocus = scaleFocus,
@@ -599,7 +490,6 @@ private fun Options(
 private fun OptionLaunchers(
     state: PlayerUiState,
     playable: Boolean,
-    primaryFocus: FocusRequester,
     tracksFocus: FocusRequester,
     speedFocus: FocusRequester,
     scaleFocus: FocusRequester,
@@ -612,19 +502,16 @@ private fun OptionLaunchers(
         horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md),
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
     ) {
-        GravityCard(
-            onClick = { onAction(PlayerAction.ToggleFavorite) },
-            modifier = Modifier
-                .testTag("player_favorite")
-                .then(if (playable) Modifier else Modifier.focusRequester(primaryFocus))
-        ) {
-            Text(
-                text = stringResource(
-                    if (state.isFavorite) R.string.player_unfavorite else R.string.player_favorite
-                ),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (state.isFavorite) GravityColors.Accent else GravityColors.TextPrimary
-            )
+        if (state.media?.canBeSaved == true) {
+            GravityCard(
+                onClick = { onAction(PlayerAction.ToggleFavorite) },
+                modifier = Modifier.testTag("player_favorite")
+            ) {
+                PlayerControlLabel(
+                    if (state.isFavorite) R.string.player_unfavorite else R.string.player_favorite,
+                    DsR.drawable.gravity_ic_favorite
+                )
+            }
         }
         if (state.hasTracks) {
             GravityCard(
@@ -790,7 +677,13 @@ private fun StatusText(text: String, tag: String) {
 }
 
 @Composable
-private fun ErrorPane(error: AppError, fallbackAvailable: Boolean, onRetry: () -> Unit, onDownloadAndPlay: () -> Unit) {
+private fun ErrorPane(
+    error: AppError,
+    fallbackAvailable: Boolean,
+    retryFocus: FocusRequester,
+    onRetry: () -> Unit,
+    onDownloadAndPlay: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -809,7 +702,7 @@ private fun ErrorPane(error: AppError, fallbackAvailable: Boolean, onRetry: () -
         )
         Spacer(Modifier.height(GravitySpacing.md))
         Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-            GravityCard(onClick = onRetry, modifier = Modifier.testTag("player_retry")) {
+            GravityCard(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).testTag("player_retry")) {
                 Text(
                     text = stringResource(R.string.player_retry),
                     style = MaterialTheme.typography.labelLarge,
@@ -832,7 +725,7 @@ private fun ErrorPane(error: AppError, fallbackAvailable: Boolean, onRetry: () -
     }
 }
 
-private const val SEEK_STEP_MS = 10_000L
+internal const val SEEK_STEP_MS = 10_000L
 private const val MAX_PHOTO_EDGE = 1920
 
 /** Controls retreat after this much uninterrupted playback, as on every TV player. */

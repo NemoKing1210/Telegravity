@@ -2,7 +2,6 @@ package io.github.telegravity.feature.conversation
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,14 +30,29 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.component.GravityChip
+import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityFocusSurface
+import io.github.telegravity.core.designsystem.component.GravityQueryInput
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.model.MessageSummary
 
 /** In-chat message search: the field, the query states and the result list. */
 @Composable
-internal fun SearchPanel(state: ConversationUiState, onAction: (ConversationAction) -> Unit) {
+internal fun SearchPanel(
+    state: ConversationUiState,
+    onAction: (ConversationAction) -> Unit,
+    focusMemory: GravityFocusMemory
+) {
+    val fieldFocus = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        if (focusMemory.key != null && state.searchResults.isNotEmpty()) {
+            focusMemory.restore(listState, state.searchResults.map { it.id.value.toString() })
+        } else {
+            fieldFocus.requestFocus()
+        }
+    }
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
         Text(
             text = stringResource(R.string.conversation_search_title),
@@ -52,11 +65,21 @@ internal fun SearchPanel(state: ConversationUiState, onAction: (ConversationActi
             style = MaterialTheme.typography.labelLarge,
             color = GravityColors.TextSecondary
         )
-        SearchField(query = state.searchQuery, onAction = onAction)
+        SearchField(
+            query = state.searchQuery,
+            focusRequester = fieldFocus,
+            onQueryChange = {
+                focusMemory.clear()
+                onAction(ConversationAction.SearchQueryChanged(it))
+            }
+        )
         GravityChip(
             label = stringResource(R.string.conversation_search_media_only),
             selected = state.searchMediaOnly,
-            onClick = { onAction(ConversationAction.ToggleSearchMediaOnly) },
+            onClick = {
+                focusMemory.clear()
+                onAction(ConversationAction.ToggleSearchMediaOnly)
+            },
             modifier = Modifier.testTag("conversation_search_media_filter")
         )
         when {
@@ -77,15 +100,20 @@ internal fun SearchPanel(state: ConversationUiState, onAction: (ConversationActi
                 tag = "conversation_search_empty"
             )
             else -> LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("conversation_search_results"),
                 verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
             ) {
-                items(items = state.searchResults, key = { "search_${it.id.value}" }) { message ->
+                itemsIndexed(
+                    items = state.searchResults,
+                    key = { _, message -> message.id.value.toString() }
+                ) { index, message ->
                     SearchResultRow(
                         message = message,
-                        onSelect = { onAction(ConversationAction.SelectMessage(message.id)) }
+                        onSelect = { onAction(ConversationAction.SelectMessage(message.id)) },
+                        modifier = focusMemory.focused(message.id.value.toString(), index)
                     )
                 }
             }
@@ -94,11 +122,9 @@ internal fun SearchPanel(state: ConversationUiState, onAction: (ConversationActi
 }
 
 @Composable
-private fun SearchField(query: String, onAction: (ConversationAction) -> Unit) {
+private fun SearchField(query: String, focusRequester: FocusRequester, onQueryChange: (String) -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
-    // Opening search puts the caret in the field, so a remote never has to hunt for it.
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val label = stringResource(R.string.conversation_search_label)
     GravityFocusSurface(
         focused = focused,
         background = GravityColors.SurfaceElevated,
@@ -106,35 +132,22 @@ private fun SearchField(query: String, onAction: (ConversationAction) -> Unit) {
             .fillMaxWidth()
             .focusRequester(focusRequester)
     ) {
-        BasicTextField(
-            value = query,
-            onValueChange = { onAction(ConversationAction.SearchQueryChanged(it)) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = GravityColors.TextPrimary),
-            cursorBrush = SolidColor(GravityColors.Accent),
+        GravityQueryInput(
+            query = query,
+            label = label,
+            onQueryChange = onQueryChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused }
                 .padding(horizontal = GravitySpacing.md, vertical = GravitySpacing.sm)
                 .testTag(SEARCH_INPUT_TAG),
-            decorationBox = { innerTextField ->
-                Box {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.conversation_search_placeholder),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = GravityColors.TextSecondary
-                        )
-                    }
-                    innerTextField()
-                }
-            }
+            placeholder = stringResource(R.string.conversation_search_placeholder)
         )
     }
 }
 
 @Composable
-private fun SearchResultRow(message: MessageSummary, onSelect: () -> Unit) {
+private fun SearchResultRow(message: MessageSummary, onSelect: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
@@ -154,7 +167,7 @@ private fun SearchResultRow(message: MessageSummary, onSelect: () -> Unit) {
                 color = GravityColors.TextSecondary
             )
         }
-        GravityCard(onClick = onSelect, modifier = Modifier.testTag("search_result_${message.id.value}")) {
+        GravityCard(onClick = onSelect, modifier = modifier.testTag("search_result_${message.id.value}")) {
             Text(
                 text = message.text ?: stringResource(R.string.conversation_search_media_match),
                 style = MaterialTheme.typography.bodyLarge,

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -210,7 +210,7 @@ private fun EntryGrid(tab: LibraryTab, entries: List<LibraryEntry>, onOpenMedia:
     val metrics = currentGravityMetrics(railVisible = true)
     val gridState = rememberLazyGridState()
     val focusMemory = rememberGravityFocusMemory()
-    val keys = entries.map { it.messageId }
+    val keys = entries.map { it.focusKey() }
     var focusRequested by remember(tab) { mutableStateOf(false) }
 
     LaunchedEffect(tab, keys) {
@@ -218,7 +218,7 @@ private fun EntryGrid(tab: LibraryTab, entries: List<LibraryEntry>, onOpenMedia:
             focusRequested = true
             // Entry focus belongs to the tab row; the grid only takes it back for a tile the user
             // had already focused, such as after returning from the viewer.
-            if (focusMemory.key in keys) {
+            if (focusMemory.key != null) {
                 focusMemory.restore(gridState, keys)
             }
         }
@@ -234,12 +234,12 @@ private fun EntryGrid(tab: LibraryTab, entries: List<LibraryEntry>, onOpenMedia:
         horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
         contentPadding = PaddingValues(bottom = GravitySpacing.lg)
     ) {
-        items(items = entries, key = { it.messageId }) { entry ->
+        itemsIndexed(items = entries, key = { _, entry -> entry.focusKey() }) { index, entry ->
             GravityMediaTile(
                 title = entry.title,
                 onClick = { onOpenMedia(entry.chatId, entry.messageId) },
                 modifier = Modifier
-                    .then(focusMemory.focused(entry.messageId))
+                    .then(focusMemory.focused(entry.focusKey(), index))
                     .testTag("library_item_${entry.messageId}"),
                 supportingText = entry.kind?.let { mediaKindLabel(it) },
                 badge = entry.durationMs?.let { DateUtils.formatElapsedTime(it / 1000L) },
@@ -259,6 +259,8 @@ private fun EntryGrid(tab: LibraryTab, entries: List<LibraryEntry>, onOpenMedia:
     }
 }
 
+private fun LibraryEntry.focusKey(): String = "$chatId/$messageId"
+
 @Composable
 private fun EmptyTab(
     title: String,
@@ -268,17 +270,13 @@ private fun EmptyTab(
     paneTag: String,
     onAction: () -> Unit
 ) {
-    val actionFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { actionFocus.requestFocus() } }
     GravityStatePane(
         title = title,
         body = body,
         modifier = Modifier.testTag(paneTag),
         actionLabel = actionLabel,
         onAction = onAction,
-        actionModifier = Modifier
-            .focusRequester(actionFocus)
-            .testTag(actionTag)
+        actionModifier = Modifier.testTag(actionTag)
     )
 }
 

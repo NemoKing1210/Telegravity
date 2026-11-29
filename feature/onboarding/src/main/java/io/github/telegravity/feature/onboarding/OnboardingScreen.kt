@@ -1,5 +1,6 @@
 package io.github.telegravity.feature.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +59,12 @@ fun OnboardingScreen(
 @Composable
 fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> Unit, modifier: Modifier = Modifier) {
     val metrics = currentGravityMetrics(railVisible = false)
+    val surface = onboardingSurface(state.authState, state.pane)
+    val canReturnToWelcome =
+        surface == OnboardingSurface.PHONE || surface == OnboardingSurface.PROXY || surface == OnboardingSurface.QR
+    BackHandler(enabled = canReturnToWelcome) {
+        onAction(OnboardingAction.Back)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -68,7 +75,7 @@ fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> 
             ),
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
     ) {
-        when (onboardingSurface(state.authState, state.pane)) {
+        when (surface) {
             OnboardingSurface.CODE -> CodePane(state, onAction)
             OnboardingSurface.PASSWORD -> PasswordPane(state, onAction)
             OnboardingSurface.REGISTRATION -> RegisterPane(state, onAction)
@@ -76,6 +83,7 @@ fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> 
             OnboardingSurface.PROXY -> ProxyPane(state, onAction)
             OnboardingSurface.QR -> QrPane(
                 link = (state.authState as? AuthState.WaitQrConfirmation)?.link,
+                requestInProgress = state.busy,
                 onAction = onAction,
                 metrics = metrics
             )
@@ -107,7 +115,7 @@ private fun WelcomePane(state: OnboardingUiState, onAction: (OnboardingAction) -
     if (metrics.windowSize == GravityWindowSize.COMPACT) {
         Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
             WelcomeLeading(state, onAction)
-            QrInstructionsCard(link = null, showPlaceholder = true, onAction = onAction)
+            QrInstructions()
         }
         return
     }
@@ -119,7 +127,7 @@ private fun WelcomePane(state: OnboardingUiState, onAction: (OnboardingAction) -
             WelcomeLeading(state, onAction)
         }
         Column(modifier = Modifier.width(onboardingPaneWidth)) {
-            QrInstructionsCard(link = null, showPlaceholder = true, onAction = onAction)
+            QrInstructions()
         }
     }
 }
@@ -166,9 +174,16 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
             iconRes = DsR.drawable.gravity_ic_phone,
             label = stringResource(R.string.onboarding_sign_in_phone),
             onClick = { onAction(OnboardingAction.OpenPhone) },
-            enabled = !state.busy,
+            enabled = !state.busy && state.authState !is AuthState.WaitQrConfirmation,
             modifier = Modifier.testTag("onboarding_sign_in_phone")
         )
+        if (state.authState is AuthState.WaitQrConfirmation) {
+            Text(
+                text = stringResource(R.string.onboarding_qr_phone_pending),
+                style = MaterialTheme.typography.bodyMedium,
+                color = GravityColors.TextSecondary
+            )
+        }
         ActionCard(
             iconRes = DsR.drawable.gravity_ic_network,
             label = stringResource(R.string.onboarding_proxy),
@@ -267,14 +282,14 @@ internal fun rememberInitialFocus(): FocusRequester {
 internal enum class OnboardingSurface { CODE, PASSWORD, REGISTRATION, PHONE, PROXY, QR, WELCOME }
 
 /**
- * TDLib-owned steps always win: they are the only way forward. Below them, a local pane decides
- * the surface, so a QR wait can still step aside for phone sign-in or proxy setup instead of
- * hiding those actions behind a pane that renders nothing.
+ * TDLib owns code, password and registration. During QR confirmation, connection settings
+ * remain reachable and the session rejects phone number submission.
  */
 internal fun onboardingSurface(authState: AuthState, pane: OnboardingPane): OnboardingSurface = when {
     authState is AuthState.WaitCode -> OnboardingSurface.CODE
     authState is AuthState.WaitPassword -> OnboardingSurface.PASSWORD
     authState is AuthState.WaitRegistration -> OnboardingSurface.REGISTRATION
+    authState is AuthState.WaitQrConfirmation && pane == OnboardingPane.PHONE -> OnboardingSurface.QR
     pane == OnboardingPane.PHONE -> OnboardingSurface.PHONE
     pane == OnboardingPane.PROXY -> OnboardingSurface.PROXY
     pane == OnboardingPane.QR -> OnboardingSurface.QR

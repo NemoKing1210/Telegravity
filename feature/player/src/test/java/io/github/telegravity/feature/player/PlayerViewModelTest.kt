@@ -323,6 +323,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun aKnownDurationDoesNotPermitSeekingWhenTheEngineCannotSeek() = runTest {
+        playerViewModel().also { runCurrent() }
+        engines.last.canSeek = false
+
+        viewModelOnAction(PlayerAction.SeekTo(35_000))
+        viewModelOnAction(PlayerAction.SeekBy(10_000))
+
+        assertEquals(0L, engines.last.position)
+        assertEquals(0L, state().positionMs)
+        releasePlayback()
+    }
+
+    @Test
     fun selectingASpeedAppliesItDirectlyAndIgnoresUnsupportedValues() = runTest {
         playerViewModel().also { runCurrent() }
         val engine = engines.last
@@ -589,6 +602,7 @@ private class FakeEngine : PlaybackEngine {
     var paused = false
     var position: Long = 0
     var duration: Long = 0
+    var canSeek = true
     var playbackErrorValue: String? = null
     var audioTrackList: List<PlaybackTrack> = emptyList()
     var textTrackList: List<PlaybackTrack> = emptyList()
@@ -600,6 +614,7 @@ private class FakeEngine : PlaybackEngine {
     override val isPlaying: Boolean = true
     override val positionMs: Long get() = position
     override val durationMs: Long get() = duration
+    override val isSeekable: Boolean get() = canSeek
     override val buffering: Boolean = false
     override val playbackError: String? get() = playbackErrorValue
     override val audioTracks: List<PlaybackTrack> get() = audioTrackList

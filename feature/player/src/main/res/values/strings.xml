@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_seek_timeline">Seek bar</string>
     <string name="player_back">Back</string>
     <string name="player_fallback_title">Playback</string>
     <string name="player_loading">Preparing playback…</string>

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,10 +127,11 @@ private fun ColumnScope.ContinueWatchingShelf(
     val gridState = rememberLazyGridState()
     var focusRequested by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.continueWatching.map { it.messageId }) {
+    val keys = state.continueWatching.map { it.focusKey() }
+    LaunchedEffect(keys) {
         if (!focusRequested && state.continueWatching.isNotEmpty()) {
             focusRequested = true
-            focusMemory.restore(gridState, state.continueWatching.map { it.messageId })
+            focusMemory.restore(gridState, keys)
         }
     }
 
@@ -182,12 +183,12 @@ private fun ColumnScope.ContinueWatchingShelf(
         horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
         verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter)
     ) {
-        items(items = state.continueWatching, key = { it.messageId }) { item ->
+        itemsIndexed(items = state.continueWatching, key = { _, item -> item.focusKey() }) { index, item ->
             GravityMediaTile(
                 title = item.title,
                 onClick = { onOpenMedia(item.chatId, item.messageId) },
                 modifier = Modifier
-                    .then(focusMemory.focused(item.messageId))
+                    .then(focusMemory.focused(item.focusKey(), index))
                     .testTag("home_item_${item.messageId}"),
                 supportingText = stringResource(R.string.home_progress, item.percentWatched),
                 progressLabel = positionLabel(item),
@@ -197,6 +198,8 @@ private fun ColumnScope.ContinueWatchingShelf(
         }
     }
 }
+
+private fun ContinueWatchingItem.focusKey(): String = "$chatId/$messageId"
 
 @Composable
 private fun positionLabel(item: ContinueWatchingItem): String? {

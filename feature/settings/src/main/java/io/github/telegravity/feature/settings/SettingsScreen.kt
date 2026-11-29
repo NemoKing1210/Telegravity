@@ -1,6 +1,8 @@
 package io.github.telegravity.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,32 +87,33 @@ fun SettingsContent(
     val metrics = currentGravityMetrics(railVisible = true)
     var active by rememberSaveable { mutableStateOf(SettingsCategory.ACCOUNTS) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingDetailFocus by remember { mutableStateOf(false) }
+    var detailFocused by remember { mutableStateOf(false) }
     val categoryFocus = remember { FocusRequester() }
     val detailFirstFocus = remember { FocusRequester() }
 
-    // Return focus to the last active category, and start on Accounts at first entry.
-    LaunchedEffect(Unit) { runCatching { categoryFocus.requestFocus() } }
-    LaunchedEffect(active, pendingDetailFocus) {
-        if (pendingDetailFocus && metrics.settingsSplit) {
-            withFrameNanos { }
-            runCatching { detailFirstFocus.requestFocus() }
-            pendingDetailFocus = false
+    LaunchedEffect(active, detailOpen, metrics.settingsSplit) {
+        withFrameNanos { }
+        if (detailOpen) {
+            detailFirstFocus.requestFocus()
+        } else {
+            categoryFocus.requestFocus()
         }
     }
-    // Compact layouts turn a category into a page; Back returns to the category list.
-    BackHandler(enabled = !metrics.settingsSplit && detailOpen) {
+    val leaveDetail = {
         detailOpen = false
-        runCatching { categoryFocus.requestFocus() }
+        if (metrics.settingsSplit) {
+            categoryFocus.requestFocus()
+        }
+        Unit
     }
+    BackHandler(enabled = if (metrics.settingsSplit) detailFocused else detailOpen, onBack = leaveDetail)
 
     val enter: (SettingsCategory) -> Unit = { category ->
-        active = category
-        if (metrics.settingsSplit) {
-            pendingDetailFocus = true
-        } else {
-            detailOpen = true
+        if (metrics.settingsSplit && detailOpen && category == active) {
+            detailFirstFocus.requestFocus()
         }
+        active = category
+        detailOpen = true
     }
 
     SettingsLayout(
@@ -122,10 +126,8 @@ fun SettingsContent(
         categoryFocus = categoryFocus,
         detailFirstFocus = detailFirstFocus,
         onEnter = enter,
-        onLeaveDetail = {
-            detailOpen = false
-            runCatching { categoryFocus.requestFocus() }
-        },
+        onLeaveDetail = leaveDetail,
+        onDetailFocusChanged = { detailFocused = it },
         modifier = modifier
             .padding(
                 horizontal = metrics.contentHorizontalPadding,
@@ -133,6 +135,12 @@ fun SettingsContent(
             )
     )
 
+    BackHandler(
+        enabled = active == SettingsCategory.CONNECTION && state.proxyEditor.editing &&
+            if (metrics.settingsSplit) detailFocused else detailOpen
+    ) {
+        viewModel.proxyEditor.close()
+    }
     ConfirmationDialogs(state = state, viewModel = viewModel)
 }
 
@@ -148,6 +156,7 @@ private fun SettingsLayout(
     detailFirstFocus: FocusRequester,
     onEnter: (SettingsCategory) -> Unit,
     onLeaveDetail: () -> Unit,
+    onDetailFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -171,7 +180,10 @@ private fun SettingsLayout(
                     appVersion = appVersion,
                     firstFocus = detailFirstFocus,
                     onBack = null,
-                    modifier = Modifier.weight(0.66f)
+                    modifier = Modifier
+                        .weight(0.66f)
+                        .onFocusChanged { onDetailFocusChanged(it.hasFocus) }
+                        .focusGroup()
                 )
             }
         } else if (detailOpen) {
@@ -228,7 +240,7 @@ private fun CategoryList(active: SettingsCategory, activeFocus: FocusRequester, 
                         text = stringResource(category.labelRes),
                         style = MaterialTheme.typography.titleLarge,
                         color = if (category == active) GravityColors.Accent else GravityColors.TextPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -247,10 +259,12 @@ private fun DetailPane(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    val readOnly = category == SettingsCategory.PRIVACY || category == SettingsCategory.ABOUT
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .then(if (readOnly) Modifier.focusRequester(firstFocus).focusable() else Modifier)
     ) {
         DetailHeader(category = category, onBack = onBack)
         Spacer(Modifier.height(GravitySpacing.md))

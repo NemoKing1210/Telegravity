@@ -60,7 +60,7 @@ class ConversationScreenTest {
     }
 
     @Test
-    fun searchPanelShowsResultsAndOpeningOneClosesThePanel() {
+    fun backFromSearchDetailsRestoresTheResultThenTheSearchLauncher() {
         setContent(
             initialState.copy(
                 searchActive = true,
@@ -72,11 +72,17 @@ class ConversationScreenTest {
         composeRule.onNodeWithTag("conversation_search_input").assertIsDisplayed()
         composeRule.onNodeWithTag("search_result_3").assertIsDisplayed()
 
+        leaveTouchMode()
+        composeRule.onNodeWithTag("search_result_3").performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.onNodeWithTag("search_result_3").performClick()
         composeRule.onNodeWithTag("conversation_details").assertIsDisplayed()
 
         composeRule.onNodeWithTag("conversation_details_close").performClick()
         composeRule.onNodeWithTag("conversation_search_results").assertIsDisplayed()
+        composeRule.onNodeWithTag("search_result_3").assertIsFocused()
+
+        composeRule.onNodeWithTag("conversation_back").performClick()
+        composeRule.onNodeWithTag("conversation_search_toggle").assertIsFocused()
     }
 
     @Test

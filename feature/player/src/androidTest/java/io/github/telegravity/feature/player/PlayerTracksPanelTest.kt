@@ -151,6 +151,7 @@ class PlayerTracksPanelTest {
         composeRule.onNodeWithTag("player_document_name").assertIsDisplayed()
         composeRule.onNodeWithTag("player_protected").assertIsDisplayed()
         composeRule.onNodeWithTag("player_document_open").assertDoesNotExist()
+        composeRule.onNodeWithTag("player_favorite").assertDoesNotExist()
     }
 
     private fun protectedDocument(): MediaItem = MediaItem(

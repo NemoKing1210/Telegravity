@@ -3,10 +3,10 @@ package io.github.telegravity.core.designsystem.component
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -21,62 +21,84 @@ import androidx.compose.ui.focus.onFocusChanged
  * their data is ready.
  */
 @Stable
-class GravityFocusMemory internal constructor(private val keyState: MutableState<Long?>) {
+class GravityFocusMemory internal constructor(
+    key: String? = null,
+    private var index: Int = 0
+) {
+    var key: String? = key
+        private set
 
-    var key: Long?
-        get() = keyState.value
-        set(value) {
-            keyState.value = value
-        }
+    private val requesters = mutableMapOf<String, FocusRequester>()
 
-    private val requesters = mutableMapOf<Long, FocusRequester>()
-
-    fun requester(itemKey: Long): FocusRequester = requesters.getOrPut(itemKey) { FocusRequester() }
+    fun clear() {
+        key = null
+        index = 0
+    }
 
     /** Records the item whenever it gains focus. Attach to the item's focusable modifier. */
-    fun focused(itemKey: Long): Modifier = Modifier
-        .focusRequester(requester(itemKey))
-        .onFocusChanged { if (it.isFocused) key = itemKey }
+    @Composable
+    fun focused(itemKey: String, itemIndex: Int): Modifier {
+        val requester = remember(this, itemKey) { FocusRequester() }
+        DisposableEffect(this, itemKey) {
+            requesters[itemKey] = requester
+            onDispose { requesters.remove(itemKey, requester) }
+        }
+        return Modifier.focusRequester(requester).onFocusChanged {
+            if (it.isFocused) {
+                key = itemKey
+                index = itemIndex
+            }
+        }
+    }
 
     /**
-     * Scrolls to the remembered item (or the first one when it is gone) and requests focus for
-     * it. A deleted item therefore resolves to its nearest surviving neighbour at the same list
-     * position rather than dropping focus.
+     * Preserves the visible scroll anchor when possible. A deleted item falls back to the
+     * surviving item at its previous list position.
      */
-    suspend fun restore(listState: LazyListState, itemKeys: List<Long>) {
-        if (itemKeys.isEmpty()) {
-            return
-        }
-        val target = key?.takeIf { it in itemKeys } ?: itemKeys.first()
-        val index = itemKeys.indexOf(target)
-        runCatching { listState.scrollToItem(index) }
-        // Let the lazy list compose the row before asking it for focus.
-        withFrameNanos { }
-        runCatching { requester(target).requestFocus() }
+    suspend fun restore(listState: LazyListState, itemKeys: List<String>) {
+        restore(
+            itemKeys = itemKeys,
+            isVisible = { target -> listState.layoutInfo.visibleItemsInfo.any { it.key == target } },
+            scrollTo = { listState.scrollToItem(it) }
+        )
     }
 
     /** The grid counterpart of [restore], used by media shelves and the Library tabs. */
-    suspend fun restore(gridState: LazyGridState, itemKeys: List<Long>) {
+    suspend fun restore(gridState: LazyGridState, itemKeys: List<String>) {
+        restore(
+            itemKeys = itemKeys,
+            isVisible = { target -> gridState.layoutInfo.visibleItemsInfo.any { it.key == target } },
+            scrollTo = { gridState.scrollToItem(it) }
+        )
+    }
+
+    private suspend fun restore(
+        itemKeys: List<String>,
+        isVisible: (String) -> Boolean,
+        scrollTo: suspend (Int) -> Unit
+    ) {
         if (itemKeys.isEmpty()) {
             return
         }
-        val target = key?.takeIf { it in itemKeys } ?: itemKeys.first()
-        val index = itemKeys.indexOf(target)
-        runCatching { gridState.scrollToItem(index) }
+        val targetIndex = itemKeys.indexOf(key).takeIf { it >= 0 } ?: index.coerceIn(itemKeys.indices)
+        val target = itemKeys[targetIndex]
         withFrameNanos { }
-        runCatching { requester(target).requestFocus() }
+        if (!isVisible(target)) {
+            scrollTo(targetIndex)
+            withFrameNanos { }
+        }
+        requesters[target]?.requestFocus()
+    }
+
+    companion object {
+        internal val Saver = listSaver(
+            save = { memory: GravityFocusMemory -> listOf(memory.key.orEmpty(), memory.index) },
+            restore = { GravityFocusMemory((it[0] as String).ifEmpty { null }, it[1] as Int) }
+        )
     }
 }
 
 @Composable
-fun rememberGravityFocusMemory(): GravityFocusMemory = rememberSaveable(saver = FocusMemorySaver) {
-    GravityFocusMemory(mutableStateOf(null))
+fun rememberGravityFocusMemory(): GravityFocusMemory = rememberSaveable(saver = GravityFocusMemory.Saver) {
+    GravityFocusMemory()
 }
-
-// Saveable values cannot be nullable, so "no key yet" travels as a sentinel no item uses.
-private const val NO_KEY = Long.MIN_VALUE
-
-private val FocusMemorySaver = Saver<GravityFocusMemory, Long>(
-    save = { it.key ?: NO_KEY },
-    restore = { GravityFocusMemory(mutableStateOf(it.takeUnless { key -> key == NO_KEY })) }
-)

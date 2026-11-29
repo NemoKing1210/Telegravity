@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_seek_timeline">Шкала перемотки</string>
     <string name="player_back">Назад</string>
     <string name="player_fallback_title">Воспроизведение</string>
     <string name="player_loading">Подготовка воспроизведения…</string>

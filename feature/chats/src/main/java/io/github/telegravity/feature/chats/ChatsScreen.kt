@@ -4,6 +4,8 @@ import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -138,9 +140,13 @@ fun ChatsContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterRow(selected: ChatFilter, selectedFocus: FocusRequester, onSelect: (ChatFilter) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
         ChatFilter.entries.forEach { filter ->
             GravityChip(
                 label = stringResource(filter.labelRes()),
@@ -168,12 +174,12 @@ private fun ChatList(
     val listState = rememberLazyListState()
     val focusMemory = rememberGravityFocusMemory()
     var focusRequested by remember { mutableStateOf(false) }
-    val ids = state.chats.map { it.id.value }
+    val ids = state.chats.map { it.id.value.toString() }
 
     LaunchedEffect(ids, state.filter) {
         if (!focusRequested) {
             focusRequested = true
-            if (focusMemory.key != null && focusMemory.key in ids) {
+            if (focusMemory.key != null) {
                 focusMemory.restore(listState, ids)
             } else {
                 // Default target: the active filter, so Up/Down has a documented origin.
@@ -190,12 +196,12 @@ private fun ChatList(
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
         contentPadding = PaddingValues(bottom = GravitySpacing.lg)
     ) {
-        items(items = state.chats, key = { it.id.value }) { chat ->
+        itemsIndexed(items = state.chats, key = { _, chat -> chat.id.value.toString() }) { index, chat ->
             ChatRow(
                 chat = chat,
                 onClick = { onOpenChat(chat.id) },
                 modifier = Modifier
-                    .then(focusMemory.focused(chat.id.value))
+                    .then(focusMemory.focused(chat.id.value.toString(), index))
                     .testTag("chat_${chat.id.value}")
             )
         }
@@ -277,11 +283,8 @@ private fun LoadMoreRow(state: ChatsUiState, onAction: (ChatsAction) -> Unit) {
 
 @Composable
 private fun EmptyChats(filter: ChatFilter, selectedFilterFocus: FocusRequester, onShowAll: () -> Unit) {
-    val showAllFocus = remember { FocusRequester() }
     LaunchedEffect(filter) {
-        if (filter == ChatFilter.ALL) {
-            runCatching { selectedFilterFocus.requestFocus() }
-        }
+        selectedFilterFocus.requestFocus()
     }
     if (filter == ChatFilter.ALL) {
         GravityStatePane(
@@ -297,11 +300,8 @@ private fun EmptyChats(filter: ChatFilter, selectedFilterFocus: FocusRequester, 
         modifier = Modifier.testTag("chats_empty"),
         actionLabel = stringResource(R.string.chats_show_all),
         onAction = onShowAll,
-        actionModifier = Modifier
-            .focusRequester(showAllFocus)
-            .testTag("chats_show_all")
+        actionModifier = Modifier.testTag("chats_show_all")
     )
-    LaunchedEffect(Unit) { runCatching { showAllFocus.requestFocus() } }
 }
 
 @Composable

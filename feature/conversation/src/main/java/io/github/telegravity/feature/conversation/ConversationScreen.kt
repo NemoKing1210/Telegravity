@@ -2,7 +2,6 @@ package io.github.telegravity.feature.conversation
 
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
@@ -99,19 +98,33 @@ fun ConversationContent(
     modifier: Modifier = Modifier
 ) {
     val metrics = currentGravityMetrics(railVisible = false)
-    // Back unwinds the innermost layer first: details, then search, then the route itself.
-    val layerOpen = state.selectedMessageId != null || state.searchActive
-    BackHandler(enabled = layerOpen) {
-        if (state.selectedMessageId != null) {
-            onAction(ConversationAction.CloseDetails)
-        } else {
-            onAction(ConversationAction.CloseSearch)
+    val searchLauncher = remember { FocusRequester() }
+    val searchMemory = rememberGravityFocusMemory()
+    var returningFromSearch by remember { mutableStateOf(false) }
+    val closeSearch = {
+        searchMemory.clear()
+        returningFromSearch = true
+        onAction(ConversationAction.CloseSearch)
+    }
+    LaunchedEffect(state.searchActive) {
+        if (!state.searchActive && returningFromSearch) {
+            searchLauncher.requestFocus()
+            returningFromSearch = false
         }
     }
-    BackHandler(enabled = !layerOpen) { onBack() }
+    val goBack = {
+        when {
+            state.selectedMessageId != null -> onAction(ConversationAction.CloseDetails)
+            state.searchActive -> closeSearch()
+            else -> onBack()
+        }
+    }
+    BackHandler(onBack = goBack)
     // Hoisted above the tab content so closing details can restore the row the user left; the
     // timeline and the media grid are disposed while details are open.
-    val focusMemory = rememberGravityFocusMemory()
+    val messagesMemory = rememberGravityFocusMemory()
+    val mediaMemory = rememberGravityFocusMemory()
+    val tabMemory = if (state.tab == ConversationTab.MESSAGES) messagesMemory else mediaMemory
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -120,7 +133,13 @@ fun ConversationContent(
                 vertical = metrics.contentVerticalPadding
             )
     ) {
-        Header(state = state, onAction = onAction)
+        Header(
+            state = state,
+            searchLauncher = searchLauncher,
+            onBack = goBack,
+            onOpenSearch = { onAction(ConversationAction.OpenSearch) },
+            onCloseSearch = closeSearch
+        )
         Spacer(Modifier.height(GravitySpacing.lg))
         val selected = state.selectedMessage
         when {
@@ -129,7 +148,7 @@ fun ConversationContent(
                 onClose = { onAction(ConversationAction.CloseDetails) },
                 onOpenMedia = onOpenMedia
             )
-            state.searchActive -> SearchPanel(state, onAction)
+            state.searchActive -> SearchPanel(state, onAction, searchMemory)
             state.loading && state.messages.isEmpty() -> GravityStatePane(
                 title = stringResource(R.string.conversation_loading),
                 modifier = Modifier.testTag("conversation_loading")
@@ -143,11 +162,15 @@ fun ConversationContent(
                 actionModifier = Modifier.testTag("conversation_retry")
             )
             else -> {
-                TabRow(selected = state.tab, onAction = onAction)
+                TabRow(
+                    selected = state.tab,
+                    onAction = onAction,
+                    requestFocus = tabMemory.key == null && !returningFromSearch
+                )
                 Spacer(Modifier.height(GravitySpacing.md))
                 when (state.tab) {
-                    ConversationTab.MESSAGES -> MessageTimeline(state, onAction, focusMemory)
-                    ConversationTab.MEDIA -> MediaGrid(state, onOpenMedia, focusMemory)
+                    ConversationTab.MESSAGES -> MessageTimeline(state, onAction, messagesMemory, !returningFromSearch)
+                    ConversationTab.MEDIA -> MediaGrid(state, onOpenMedia, mediaMemory, !returningFromSearch)
                 }
             }
         }
@@ -155,13 +178,16 @@ fun ConversationContent(
 }
 
 @Composable
-private fun Header(state: ConversationUiState, onAction: (ConversationAction) -> Unit) {
-    // The visible Back control runs the same layered Back as the remote, so an open details or
-    // search layer closes before the conversation is left.
-    val backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+private fun Header(
+    state: ConversationUiState,
+    searchLauncher: FocusRequester,
+    onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit
+) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         GravityCard(
-            onClick = { backDispatcher.onBackPressed() },
+            onClick = onBack,
             modifier = Modifier.testTag("conversation_back")
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,12 +225,8 @@ private fun Header(state: ConversationUiState, onAction: (ConversationAction) ->
             }
         }
         GravityCard(
-            onClick = {
-                onAction(
-                    if (state.searchActive) ConversationAction.CloseSearch else ConversationAction.OpenSearch
-                )
-            },
-            modifier = Modifier.testTag("conversation_search_toggle")
+            onClick = if (state.searchActive) onCloseSearch else onOpenSearch,
+            modifier = Modifier.focusRequester(searchLauncher).testTag("conversation_search_toggle")
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -231,11 +253,11 @@ private fun Header(state: ConversationUiState, onAction: (ConversationAction) ->
 }
 
 @Composable
-private fun TabRow(selected: ConversationTab, onAction: (ConversationAction) -> Unit) {
+private fun TabRow(selected: ConversationTab, onAction: (ConversationAction) -> Unit, requestFocus: Boolean) {
     val messagesFocus = remember { FocusRequester() }
     val mediaFocus = remember { FocusRequester() }
     LaunchedEffect(selected) {
-        runCatching {
+        if (requestFocus) {
             if (selected == ConversationTab.MESSAGES) {
                 messagesFocus.requestFocus()
             } else {
@@ -271,7 +293,8 @@ private fun TabRow(selected: ConversationTab, onAction: (ConversationAction) -> 
 private fun MessageTimeline(
     state: ConversationUiState,
     onAction: (ConversationAction) -> Unit,
-    focusMemory: GravityFocusMemory
+    focusMemory: GravityFocusMemory,
+    restoreFocus: Boolean
 ) {
     if (state.messages.isEmpty()) {
         GravityStatePane(
@@ -281,14 +304,14 @@ private fun MessageTimeline(
         return
     }
     val listState = rememberLazyListState()
-    val ids = state.messages.map { it.id.value }
+    val ids = state.messages.map { it.id.value.toString() }
     var restored by remember { mutableStateOf(false) }
     // Entry focus belongs to the tab row; the timeline only takes it back when the user returns
     // to a row they had already focused, for example after closing the details view.
     LaunchedEffect(ids) {
         if (!restored && ids.isNotEmpty()) {
             restored = true
-            if (focusMemory.key in ids) {
+            if (restoreFocus && focusMemory.key != null) {
                 focusMemory.restore(listState, ids)
             }
         }
@@ -301,12 +324,12 @@ private fun MessageTimeline(
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
     ) {
-        itemsIndexed(items = state.messages, key = { _, message -> message.id.value }) { _, message ->
+        itemsIndexed(items = state.messages, key = { _, message -> message.id.value.toString() }) { index, message ->
             MessageRow(
                 message = message,
                 onSelect = { onAction(ConversationAction.SelectMessage(message.id)) },
                 modifier = Modifier
-                    .then(focusMemory.focused(message.id.value))
+                    .then(focusMemory.focused(message.id.value.toString(), index))
                     .testTag("message_details_${message.id.value}")
             )
         }
@@ -385,7 +408,12 @@ private fun MessageRow(message: MessageSummary, onSelect: () -> Unit, modifier: 
 }
 
 @Composable
-private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Unit, focusMemory: GravityFocusMemory) {
+private fun MediaGrid(
+    state: ConversationUiState,
+    onOpenMedia: (MediaKey) -> Unit,
+    focusMemory: GravityFocusMemory,
+    restoreFocus: Boolean
+) {
     val metrics = currentGravityMetrics(railVisible = false)
     val media = state.mediaMessages.flatMap { it.media }
     if (media.isEmpty()) {
@@ -396,13 +424,13 @@ private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Uni
         return
     }
     val gridState = rememberLazyGridState()
-    val keys = media.mapIndexed { index, item -> mediaGridKey(item, index) }
+    val keys = media.map(::mediaGridKey)
     var restored by remember { mutableStateOf(false) }
     // Same rule as the timeline: the tab owns entry focus, the grid only restores a known tile.
     LaunchedEffect(keys) {
         if (!restored && keys.isNotEmpty()) {
             restored = true
-            if (focusMemory.key in keys) {
+            if (restoreFocus && focusMemory.key != null) {
                 focusMemory.restore(gridState, keys)
             }
         }
@@ -416,12 +444,12 @@ private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Uni
         verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
         horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter)
     ) {
-        itemsIndexed(items = media, key = { index, item -> "${item.key.messageId.value}_$index" }) { index, item ->
+        itemsIndexed(items = media, key = { _, item -> mediaGridKey(item) }) { index, item ->
             GravityMediaTile(
                 title = item.caption ?: item.fileName,
                 onClick = { onOpenMedia(item.key) },
                 modifier = Modifier
-                    .then(focusMemory.focused(mediaGridKey(item, index)))
+                    .then(focusMemory.focused(mediaGridKey(item), index))
                     .testTag("media_grid_${item.key.messageId.value}_$index"),
                 supportingText = mediaKindLabel(item.kind),
                 badge = item.durationMs?.takeIf { it > 0 }?.let { DateUtils.formatElapsedTime(it / 1000L) },
@@ -431,8 +459,7 @@ private fun MediaGrid(state: ConversationUiState, onOpenMedia: (MediaKey) -> Uni
     }
 }
 
-/** Focus memory needs one stable number per tile; the tag carries the readable form. */
-private fun mediaGridKey(item: MediaItem, index: Int): Long = item.key.messageId.value * MEDIA_KEY_FACTOR + index
+private fun mediaGridKey(item: MediaItem): String = "${item.key.messageId.value}/${item.fileId}"
 
 /**
  * Details keep the sender/time, a remote-reachable scroll area for long text, and one clearly
@@ -670,4 +697,3 @@ private val MAX_DETAILS_TEXT_HEIGHT = 320.dp
 private const val SCROLL_STEP_PX = 120f
 
 /** One message can carry several media items, so the tile key needs room for its index. */
-private const val MEDIA_KEY_FACTOR = 100L

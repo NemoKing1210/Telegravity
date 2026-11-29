@@ -3,6 +3,7 @@ package io.github.telegravity.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,6 +27,7 @@ import io.github.telegravity.feature.onboarding.OnboardingScreen
 @Composable
 fun TelegravityRoot(modifier: Modifier = Modifier, rootViewModel: RootViewModel = viewModel()) {
     val authState by rootViewModel.authState.collectAsStateWithLifecycle()
+    val activeSlot by rootViewModel.activeSlot.collectAsStateWithLifecycle()
     val rootNavController = rememberNavController()
     val backStackEntry by rootNavController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
@@ -48,18 +50,30 @@ fun TelegravityRoot(modifier: Modifier = Modifier, rootViewModel: RootViewModel 
             OnboardingScreen(onAuthenticated = { rootNavController.navigateToShell() })
         }
         composable(RootRoutes.SHELL) {
-            val shellNavController = rememberNavController()
-            val shellBackStackEntry by shellNavController.currentBackStackEntryAsState()
-            val currentDestination = TelegravityDestination.fromRoute(shellBackStackEntry?.destination?.route)
-                ?: TelegravityDestination.Home
-            TelegravityShell(
-                navController = shellNavController,
-                currentDestination = currentDestination,
-                onSignedOut = { rootNavController.navigateToOnboarding() },
-                demoMode = rootViewModel.demoMode
-            )
+            activeSlot?.let { slot ->
+                key(slot) {
+                    AccountShell(
+                        onSignedOut = { rootNavController.navigateToOnboarding() },
+                        demoMode = rootViewModel.demoMode
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun AccountShell(onSignedOut: () -> Unit, demoMode: Boolean) {
+    val shellNavController = rememberNavController()
+    val shellBackStackEntry by shellNavController.currentBackStackEntryAsState()
+    val currentDestination = TelegravityDestination.fromRoute(shellBackStackEntry?.destination?.route)
+        ?: TelegravityDestination.Home
+    TelegravityShell(
+        navController = shellNavController,
+        currentDestination = currentDestination,
+        onSignedOut = onSignedOut,
+        demoMode = demoMode
+    )
 }
 
 private fun NavHostController.navigateToShell() {

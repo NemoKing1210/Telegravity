@@ -21,6 +21,12 @@ screenshots and result tables must not be committed.
 
 ## Remote navigation
 
+- [ ] Move from the content's leading edge to the selected rail item. Move back toward
+      content and verify focus returns to the same control. Repeat with RTL layout direction.
+- [ ] Open a Settings category and press Back. Focus returns to its category in both narrow
+      and wide layouts. In Connection, the first Back from the proxy editor returns to its summary.
+- [ ] Open a result in conversation search and press Back. Focus returns to the same result.
+      The next Back returns to the search launcher. Editing a global search query keeps focus in the field.
 - [ ] D-pad Up/Down moves predictably through the rail and content.
 - [ ] Focus ring is always visible and distinct from selection.
 - [ ] Centre/Enter activates focused items.
