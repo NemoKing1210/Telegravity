@@ -19,9 +19,15 @@ import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 
 @Singleton
 class MediaRepositoryImpl @Inject constructor(
@@ -29,6 +35,37 @@ class MediaRepositoryImpl @Inject constructor(
     private val messages: MessageStore,
     private val files: TdLibFileGateway
 ) : MediaRepository {
+
+    private val previewRequests = Semaphore(3)
+
+    override fun observeSavableFavorites(keys: Set<MediaKey>): Flow<Set<MediaKey>> =
+        combine(messages.observeSavableFavorites(keys), session.account) { savable, account ->
+            savable.filterTo(mutableSetOf()) { it.accountId == account?.id }
+        }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observePreviewPath(key: MediaKey): Flow<String?> = combine(
+        messages.observeMessage(key.chatId, key.messageId),
+        messages.observePreviewAllowed(key.chatId),
+        session.account
+    ) { message, allowed, account ->
+        PreviewSource(message).takeIf { allowed && account?.id == key.accountId }
+    }.distinctUntilChanged().transformLatest { source ->
+        emit(null)
+        if (source != null) emit(loadPreview(key, source.message))
+    }
+
+    private suspend fun loadPreview(key: MediaKey, message: JsonObject?): String? = previewRequests.withPermit {
+        if (session.account.value?.id != key.accountId) return@withPermit null
+        withTimeoutOrNull(8_000L) {
+            val raw = message ?: messages.findMessage(key.chatId, key.messageId, cacheResult = false)
+                ?: return@withTimeoutOrNull null
+            val item = TdMessageMapper.map(raw, key.accountId)?.media?.firstOrNull()
+                ?: return@withTimeoutOrNull null
+            val fileId = item.previewFileId?.takeIf { it > 0 } ?: return@withTimeoutOrNull null
+            files.previewPath(fileId, key.accountId)
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeDownload(key: MediaKey): Flow<FileDownload> = mediaFlow(key).flatMapLatest { media ->
@@ -92,6 +129,8 @@ class MediaRepositoryImpl @Inject constructor(
         val account = session.account.value?.id ?: AccountId.Unknown
         return TdMessageMapper.map(raw, account)?.media?.firstOrNull()
     }
+
+    private data class PreviewSource(val message: JsonObject?)
 
     private fun toDownload(key: MediaKey, media: MediaItem, state: TdFileState?): FileDownload {
         val downloaded = state?.downloadedSize ?: 0

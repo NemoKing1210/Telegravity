@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,6 +76,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PlayerScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: PlayerViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val photoPosition by viewModel.photoPosition.collectAsStateWithLifecycle()
     SecureWindowWhileProtected(protected = state.media?.canBeSaved == false)
     DisposableEffect(Unit) {
         onDispose {
@@ -82,13 +84,11 @@ fun PlayerScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: P
             viewModel.releasePlayback()
         }
     }
-    PlayerContent(
-        state = state,
-        platformPlayer = viewModel.platformPlayer,
-        onAction = viewModel::onAction,
-        onBack = onBack,
-        modifier = modifier
-    )
+    if (viewModel.isGallery) {
+        PhotoGalleryContent(photoPosition, state, viewModel::onAction, onBack, modifier)
+    } else {
+        PlayerContent(state, viewModel.platformPlayer, viewModel::onAction, onBack, modifier)
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -208,7 +208,7 @@ private fun PlayerBackHandler(
 /** Full-bleed media surface; the controls float above it as an overlay. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun PlayerMediaArea(
+internal fun PlayerMediaArea(
     state: PlayerUiState,
     platformPlayer: Any?,
     onAction: (PlayerAction) -> Unit,
@@ -225,7 +225,7 @@ private fun PlayerMediaArea(
                 onDownloadAndPlay = { onAction(PlayerAction.DownloadAndPlay) }
             )
             state.loading -> StatusText(stringResource(R.string.player_loading), "player_loading")
-            state.photoPath != null -> PhotoPane(state.photoPath)
+            state.photoPath != null -> key(state.media?.key, state.photoPath) { PhotoPane(state.photoPath) }
             state.documentPath != null -> DocumentPane(
                 path = state.documentPath,
                 fileName = state.media?.fileName,

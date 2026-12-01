@@ -5,13 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.telegravity.core.designsystem.theme.GravityTheme
 import io.github.telegravity.core.model.MediaKind
@@ -20,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /** Library focus contract: the tabs own entry focus, the grid only resumes a known tile. */
+@OptIn(ExperimentalTestApi::class)
 class LibraryScreenTest {
 
     @get:Rule
@@ -59,6 +66,56 @@ class LibraryScreenTest {
         assertEquals(listOf(1L to 11L, 2L to 11L), opened)
     }
 
+    @Test
+    fun photoFilterKeepsFocusAndOnlyShowsPhotos() {
+        setContent()
+        leaveTouchMode()
+        val filter = composeRule.onNodeWithTag("library_filter_photo")
+        filter.performSemanticsAction(SemanticsActions.RequestFocus)
+        filter.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        filter.assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithText("Saved clip").assertDoesNotExist()
+        composeRule.onNodeWithText("Saved photo").assertIsDisplayed()
+    }
+
+    @Test
+    fun theLastPageReturnsFocusToTheSelectedFilter() {
+        setContent(
+            initial = initialState.copy(favoriteTotal = 3, favoriteScanned = 2, filter = LibraryFilter.PHOTO),
+            nextPage = listOf(LibraryEntry(chatId = 3, messageId = 12, title = "More photos", kind = MediaKind.PHOTO))
+        )
+        leaveTouchMode()
+        val more = composeRule.onNodeWithTag("library_load_more")
+        more.performSemanticsAction(SemanticsActions.RequestFocus)
+        more.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        more.assertDoesNotExist()
+        composeRule.onNodeWithTag("library_filter_photo").assertIsFocused()
+        composeRule.onNodeWithText("More photos").assertIsDisplayed()
+    }
+
+    @Test
+    fun completingAPageDoesNotStealFocusFromATile() {
+        val finish = setContent(
+            initial = initialState.copy(favoriteTotal = 3, favoriteScanned = 2, filter = LibraryFilter.PHOTO),
+            nextPage = listOf(LibraryEntry(chatId = 3, messageId = 12, title = "More photos", kind = MediaKind.PHOTO)),
+            delayPage = true
+        )
+        leaveTouchMode()
+        val more = composeRule.onNodeWithTag("library_load_more")
+        val tile = composeRule.onNodeWithTag("library_item_11")
+        more.performSemanticsAction(SemanticsActions.RequestFocus)
+        more.performKeyInput { pressKey(Key.DirectionCenter) }
+        more.performKeyInput { pressKey(Key.DirectionDown) }
+        tile.assertIsFocused()
+
+        finish()
+
+        more.assertDoesNotExist()
+        tile.assertIsFocused()
+    }
+
     /**
      * A phone emulator starts in touch mode, where Compose does not focus nodes. A real key
      * event takes the window out of touch mode, which is the state a TV is always in.
@@ -68,22 +125,41 @@ class LibraryScreenTest {
         composeRule.waitForIdle()
     }
 
-    @OptIn(ExperimentalTestApi::class)
-    private fun setContent(onOpenMedia: (Long, Long) -> Unit = { _, _ -> }) {
+    private fun setContent(
+        initial: LibraryUiState = initialState,
+        nextPage: List<LibraryEntry> = emptyList(),
+        delayPage: Boolean = false,
+        onOpenMedia: (Long, Long) -> Unit = { _, _ -> }
+    ): () -> Unit {
+        var finish = {}
         composeRule.setContent {
             GravityTheme {
-                var state by remember { mutableStateOf(initialState) }
+                var state by remember { mutableStateOf(initial) }
+                fun appendPage(current: LibraryUiState): LibraryUiState = current.copy(
+                    favorites = current.favorites + nextPage,
+                    favoriteScanned = current.favoriteTotal,
+                    loadingFavorites = false
+                )
+                finish = { state = appendPage(state) }
                 LibraryContent(
                     state = state,
                     onAction = { action ->
-                        if (action is LibraryAction.SelectTab) {
-                            state = state.copy(tab = action.tab)
+                        state = when (action) {
+                            is LibraryAction.SelectTab -> state.copy(tab = action.tab, filter = LibraryFilter.ALL)
+                            is LibraryAction.SelectFilter -> state.copy(filter = action.filter)
+                            LibraryAction.LoadMoreFavorites -> if (delayPage) {
+                                state.copy(loadingFavorites = true)
+                            } else {
+                                appendPage(state)
+                            }
+                            else -> state
                         }
                     },
                     onOpenMedia = onOpenMedia
                 )
             }
         }
+        return { composeRule.runOnIdle(finish) }
     }
 
     private companion object {

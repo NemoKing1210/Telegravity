@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +55,6 @@ import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.component.GravityChip
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
-import io.github.telegravity.core.designsystem.component.GravityMediaTile
 import io.github.telegravity.core.designsystem.component.GravityStatePane
 import io.github.telegravity.core.designsystem.component.GravityStatusTone
 import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
@@ -77,7 +74,9 @@ fun ConversationScreen(
     onBack: () -> Unit,
     onOpenMedia: (MediaKey) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ConversationViewModel = hiltViewModel()
+    viewModel: ConversationViewModel = hiltViewModel(),
+    artwork: @Composable (Long, Long) -> Unit = { _, _ -> },
+    onOpenGallery: (MediaKey) -> Unit = onOpenMedia
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ConversationContent(
@@ -85,7 +84,9 @@ fun ConversationScreen(
         onAction = viewModel::onAction,
         onBack = onBack,
         onOpenMedia = onOpenMedia,
-        modifier = modifier
+        modifier = modifier,
+        artwork = artwork,
+        onOpenGallery = onOpenGallery
     )
 }
 
@@ -95,7 +96,9 @@ fun ConversationContent(
     onAction: (ConversationAction) -> Unit,
     onBack: () -> Unit,
     onOpenMedia: (MediaKey) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    artwork: @Composable (Long, Long) -> Unit = { _, _ -> },
+    onOpenGallery: (MediaKey) -> Unit = onOpenMedia
 ) {
     val metrics = currentGravityMetrics(railVisible = false)
     val searchLauncher = remember { FocusRequester() }
@@ -122,9 +125,7 @@ fun ConversationContent(
     BackHandler(onBack = goBack)
     // Hoisted above the tab content so closing details can restore the row the user left; the
     // timeline and the media grid are disposed while details are open.
-    val messagesMemory = rememberGravityFocusMemory()
-    val mediaMemory = rememberGravityFocusMemory()
-    val tabMemory = if (state.tab == ConversationTab.MESSAGES) messagesMemory else mediaMemory
+    val tabMemory = rememberTabFocus(state.tab)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -161,18 +162,47 @@ fun ConversationContent(
                 onAction = { onAction(ConversationAction.Refresh) },
                 actionModifier = Modifier.testTag("conversation_retry")
             )
-            else -> {
-                TabRow(
-                    selected = state.tab,
-                    onAction = onAction,
-                    requestFocus = tabMemory.key == null && !returningFromSearch
-                )
-                Spacer(Modifier.height(GravitySpacing.md))
-                when (state.tab) {
-                    ConversationTab.MESSAGES -> MessageTimeline(state, onAction, messagesMemory, !returningFromSearch)
-                    ConversationTab.MEDIA -> MediaGrid(state, onOpenMedia, mediaMemory, !returningFromSearch)
-                }
-            }
+            else -> ConversationPanels(
+                state,
+                onAction,
+                if (state.tab == ConversationTab.PHOTOS) onOpenGallery else onOpenMedia,
+                tabMemory,
+                !returningFromSearch,
+                artwork
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberTabFocus(tab: ConversationTab): GravityFocusMemory {
+    val messages = rememberGravityFocusMemory()
+    val media = rememberGravityFocusMemory()
+    val photos = rememberGravityFocusMemory()
+    return when (tab) {
+        ConversationTab.MESSAGES -> messages
+        ConversationTab.MEDIA -> media
+        ConversationTab.PHOTOS -> photos
+    }
+}
+
+@Composable
+private fun ConversationPanels(
+    state: ConversationUiState,
+    onAction: (ConversationAction) -> Unit,
+    onOpenMedia: (MediaKey) -> Unit,
+    focusMemory: GravityFocusMemory,
+    restoreFocus: Boolean,
+    artwork: @Composable (Long, Long) -> Unit
+) {
+    val tabFocus = remember { FocusRequester() }
+    TabRow(state.tab, onAction, tabFocus, requestFocus = focusMemory.key == null && restoreFocus)
+    Spacer(Modifier.height(GravitySpacing.md))
+    if (state.tab == ConversationTab.MESSAGES) {
+        MessageTimeline(state, onAction, focusMemory, restoreFocus)
+    } else {
+        key(state.tab) {
+            MediaGrid(state, onOpenMedia, focusMemory, tabFocus, restoreFocus, onAction, artwork)
         }
     }
 }
@@ -253,35 +283,34 @@ private fun Header(
 }
 
 @Composable
-private fun TabRow(selected: ConversationTab, onAction: (ConversationAction) -> Unit, requestFocus: Boolean) {
-    val messagesFocus = remember { FocusRequester() }
-    val mediaFocus = remember { FocusRequester() }
+private fun TabRow(
+    selected: ConversationTab,
+    onAction: (ConversationAction) -> Unit,
+    selectedFocus: FocusRequester,
+    requestFocus: Boolean
+) {
     LaunchedEffect(selected) {
-        if (requestFocus) {
-            if (selected == ConversationTab.MESSAGES) {
-                messagesFocus.requestFocus()
-            } else {
-                mediaFocus.requestFocus()
-            }
-        }
+        if (requestFocus) selectedFocus.requestFocus()
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        GravityChip(
-            label = stringResource(R.string.conversation_tab_messages),
-            selected = selected == ConversationTab.MESSAGES,
-            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MESSAGES)) },
-            modifier = Modifier
-                .focusRequester(messagesFocus)
-                .testTag("conversation_tab_messages")
-        )
-        GravityChip(
-            label = stringResource(R.string.conversation_tab_media),
-            selected = selected == ConversationTab.MEDIA,
-            onClick = { onAction(ConversationAction.SelectTab(ConversationTab.MEDIA)) },
-            modifier = Modifier
-                .focusRequester(mediaFocus)
-                .testTag("conversation_tab_media")
-        )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
+        ConversationTab.entries.forEach { tab ->
+            val label = when (tab) {
+                ConversationTab.MESSAGES -> R.string.conversation_tab_messages
+                ConversationTab.MEDIA -> R.string.conversation_tab_media
+                ConversationTab.PHOTOS -> R.string.conversation_tab_photos
+            }
+            GravityChip(
+                label = stringResource(label),
+                selected = tab == selected,
+                onClick = { onAction(ConversationAction.SelectTab(tab)) },
+                modifier = Modifier
+                    .then(if (tab == selected) Modifier.focusRequester(selectedFocus) else Modifier)
+                    .testTag("conversation_tab_${tab.name.lowercase()}")
+            )
+        }
     }
 }
 
@@ -406,60 +435,6 @@ private fun MessageRow(message: MessageSummary, onSelect: () -> Unit, modifier: 
         }
     }
 }
-
-@Composable
-private fun MediaGrid(
-    state: ConversationUiState,
-    onOpenMedia: (MediaKey) -> Unit,
-    focusMemory: GravityFocusMemory,
-    restoreFocus: Boolean
-) {
-    val metrics = currentGravityMetrics(railVisible = false)
-    val media = state.mediaMessages.flatMap { it.media }
-    if (media.isEmpty()) {
-        GravityStatePane(
-            title = stringResource(R.string.conversation_media_empty),
-            modifier = Modifier.testTag("conversation_media_empty")
-        )
-        return
-    }
-    val gridState = rememberLazyGridState()
-    val keys = media.map(::mediaGridKey)
-    var restored by remember { mutableStateOf(false) }
-    // Same rule as the timeline: the tab owns entry focus, the grid only restores a known tile.
-    LaunchedEffect(keys) {
-        if (!restored && keys.isNotEmpty()) {
-            restored = true
-            if (restoreFocus && focusMemory.key != null) {
-                focusMemory.restore(gridState, keys)
-            }
-        }
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(metrics.mediaColumns),
-        state = gridState,
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("conversation_media_grid"),
-        verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
-        horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter)
-    ) {
-        itemsIndexed(items = media, key = { _, item -> mediaGridKey(item) }) { index, item ->
-            GravityMediaTile(
-                title = item.caption ?: item.fileName,
-                onClick = { onOpenMedia(item.key) },
-                modifier = Modifier
-                    .then(focusMemory.focused(mediaGridKey(item), index))
-                    .testTag("media_grid_${item.key.messageId.value}_$index"),
-                supportingText = mediaKindLabel(item.kind),
-                badge = item.durationMs?.takeIf { it > 0 }?.let { DateUtils.formatElapsedTime(it / 1000L) },
-                iconRes = item.kind.iconRes()
-            )
-        }
-    }
-}
-
-private fun mediaGridKey(item: MediaItem): String = "${item.key.messageId.value}/${item.fileId}"
 
 /**
  * Details keep the sender/time, a remote-reachable scroll area for long text, and one clearly
@@ -654,7 +629,7 @@ private fun mediaActionLabel(kind: MediaKind): String = stringResource(
 )
 
 @Composable
-private fun mediaKindLabel(kind: MediaKind): String = stringResource(
+internal fun mediaKindLabel(kind: MediaKind): String = stringResource(
     when (kind) {
         MediaKind.PHOTO -> R.string.conversation_media_photo
         MediaKind.VIDEO -> R.string.conversation_media_video
@@ -677,7 +652,7 @@ private fun absoluteTime(epochMs: Long): String = DateUtils.formatDateTime(
 )
 
 @DrawableRes
-private fun MediaKind.iconRes(): Int = when (this) {
+internal fun MediaKind.iconRes(): Int = when (this) {
     MediaKind.PHOTO -> DsR.drawable.gravity_ic_photo
     MediaKind.VIDEO -> DsR.drawable.gravity_ic_video
     MediaKind.AUDIO -> DsR.drawable.gravity_ic_audio

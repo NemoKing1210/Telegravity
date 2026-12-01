@@ -28,10 +28,7 @@ import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
 /**
- * Browse tile shared by Home and the conversation media grid: a 16:9 frame with a type
- * placeholder, a consistent corner badge and the title beneath the preview. Real previews are
- * used only where the app already has bounded thumbnails; otherwise the placeholder stays
- * neutral so it can never be mistaken for the user's own media.
+ * Browse tile with a stable preview frame, a type fallback and the title below the image.
  */
 @Composable
 fun GravityMediaTile(
@@ -44,7 +41,9 @@ fun GravityMediaTile(
     progress: Float? = null,
     progressLabel: String? = null,
     selected: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    aspectRatio: Float = MEDIA_ASPECT_RATIO,
+    artwork: @Composable () -> Unit = {}
 ) {
     GravityCard(
         onClick = onClick,
@@ -53,7 +52,7 @@ fun GravityMediaTile(
         enabled = enabled,
         contentPadding = PaddingValues(0.dp)
     ) {
-        MediaPreview(iconRes = iconRes, badge = badge, progress = progress)
+        MediaPreview(iconRes, badge, progress, aspectRatio, artwork)
         MediaCaption(
             title = title,
             supportingText = supportingText,
@@ -63,13 +62,18 @@ fun GravityMediaTile(
     }
 }
 
-/** The 16:9 frame: a neutral type placeholder, a corner badge and the progress strip. */
 @Composable
-private fun MediaPreview(@DrawableRes iconRes: Int?, badge: String?, progress: Float?) {
+private fun MediaPreview(
+    @DrawableRes iconRes: Int?,
+    badge: String?,
+    progress: Float?,
+    aspectRatio: Float,
+    artwork: @Composable () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(MEDIA_ASPECT_RATIO)
+            .aspectRatio(aspectRatio)
             .background(GravityColors.SurfaceElevated)
     ) {
         if (iconRes != null) {
@@ -82,6 +86,7 @@ private fun MediaPreview(@DrawableRes iconRes: Int?, badge: String?, progress: F
                     .size(40.dp)
             )
         }
+        artwork()
         if (badge != null) {
             Text(
                 text = badge,

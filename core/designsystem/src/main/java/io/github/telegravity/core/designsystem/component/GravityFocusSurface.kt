@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.LocalGravityFocusAnimation
 
 /**
  * Shared focus treatment: a conspicuous 3 dp ring plus a restrained lift that stays inside
@@ -33,11 +34,16 @@ fun GravityFocusSurface(
     selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (focused) GravityDimens.cardScale else 1f,
-        animationSpec = tween(durationMillis = GravityDimens.motionStandardMs),
-        label = "gravity-focus-scale"
-    )
+    val scale = if (LocalGravityFocusAnimation.current) {
+        val animatedScale by animateFloatAsState(
+            targetValue = if (focused) GravityDimens.cardScale else 1f,
+            animationSpec = tween(durationMillis = GravityDimens.motionStandardMs),
+            label = "gravity-focus-scale"
+        )
+        animatedScale
+    } else {
+        1f
+    }
     val fill = when {
         pressed -> GravityColors.SurfacePressed
         focused -> GravityColors.SurfaceElevated

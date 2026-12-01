@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Spacing scale shared by every Telegravity surface. Values are Dp so they compose cleanly
@@ -91,9 +92,15 @@ object GravityLayout {
         else -> 4
     }
 
-    fun metrics(screenWidthDp: Int, fontScale: Float, railVisible: Boolean): GravityMetrics {
-        val railDp = if (railVisible) railWidthDp(screenWidthDp) else 0
-        val contentWidth = (screenWidthDp - railDp).coerceAtLeast(0)
+    fun metrics(
+        screenWidthDp: Int,
+        fontScale: Float,
+        railVisible: Boolean,
+        interfaceScale: Float = 1f
+    ): GravityMetrics {
+        val availableWidth = (screenWidthDp / interfaceScale).roundToInt()
+        val railDp = if (railVisible) railWidthDp(availableWidth) else 0
+        val contentWidth = (availableWidth - railDp).coerceAtLeast(0)
         val size = windowSize(contentWidth)
         val wide = size != GravityWindowSize.COMPACT
         return GravityMetrics(
@@ -120,6 +127,7 @@ fun currentGravityMetrics(railVisible: Boolean = false): GravityMetrics {
     return GravityLayout.metrics(
         screenWidthDp = configuration.screenWidthDp,
         fontScale = configuration.fontScale,
-        railVisible = railVisible
+        railVisible = railVisible,
+        interfaceScale = LocalGravityInterfaceScale.current
     )
 }

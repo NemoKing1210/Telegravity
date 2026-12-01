@@ -6,6 +6,7 @@ import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.PlaybackProgress
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface MediaRepository {
     fun observeDownload(key: MediaKey): Flow<FileDownload>
@@ -16,6 +17,12 @@ interface MediaRepository {
 
     /** Local path of a fully downloaded file, or null when it is not available yet. */
     suspend fun localPath(key: MediaKey): String?
+
+    /** A bounded, complete thumbnail file for a visible tile when one is available. */
+    fun observePreviewPath(key: MediaKey): Flow<String?> = flowOf(null)
+
+    /** Keeps already-resolved favorites hidden when saving becomes restricted. */
+    fun observeSavableFavorites(keys: Set<MediaKey>): Flow<Set<MediaKey>> = flowOf(emptySet())
 }
 
 interface PlaybackProgressRepository {

@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -46,6 +48,7 @@ class FakeTelegramSession : TelegramSession {
 
     private val _fileStates = MutableStateFlow<Map<Int, TdFileState>>(emptyMap())
     override val fileStates: StateFlow<Map<Int, TdFileState>> = _fileStates.asStateFlow()
+    private val fileRequests = MutableStateFlow<Set<Int>>(emptySet())
 
     /** Slot of the last successful start, or null after [close]. */
     var startedSlot: String? = null
@@ -62,6 +65,7 @@ class FakeTelegramSession : TelegramSession {
     /** Chat ids returned for the main and archive lists. */
     var mainChatIds: List<Long> = listOf(42L)
     var archiveChatIds: List<Long> = emptyList()
+    var history: JsonObject = HISTORY
 
     /** Every request the stores sent, in order, for shape assertions. */
     val requests = mutableListOf<JsonObject>()
@@ -92,8 +96,20 @@ class FakeTelegramSession : TelegramSession {
         _updates.emit(update)
     }
 
+    suspend fun awaitUpdateCollector() {
+        _updates.subscriptionCount.first { it > 0 }
+    }
+
     fun setAccount(account: AccountInfo?) {
         _account.value = account
+    }
+
+    fun setFile(file: TdFileState) {
+        _fileStates.value = _fileStates.value + (file.id to file)
+    }
+
+    suspend fun awaitFileRequest(fileId: Int) {
+        fileRequests.first { fileId in it }
     }
 
     /**
@@ -108,7 +124,7 @@ class FakeTelegramSession : TelegramSession {
             "loadChats" -> Outcome.Success(buildJsonObject {})
             "getChat" -> request.long("chat_id")?.let { id -> Outcome.Success(chat(id)) }
                 ?: Outcome.Failure(AppError.InvalidInput("getChat without chat_id"))
-            "getChatHistory" -> Outcome.Success(HISTORY)
+            "getChatHistory" -> Outcome.Success(history)
             "viewMessages" -> Outcome.Success(buildJsonObject {})
             else -> Outcome.Failure(AppError.Unknown(message = "Fake session cannot send $request"))
         }
@@ -140,8 +156,12 @@ class FakeTelegramSession : TelegramSession {
     override suspend fun logout(): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun applyProxy(config: ProxyConfig): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun pingProxy(config: ProxyConfig): Outcome<Long> = Outcome.Success(0L)
-    override suspend fun getFile(fileId: Int): Outcome<TdFileState> =
-        Outcome.Failure(AppError.Unknown(message = "Fake session has no files"))
+    override suspend fun getFile(fileId: Int): Outcome<TdFileState> {
+        val file = fileStates.value[fileId]
+        fileRequests.update { it + fileId }
+        return file?.let { Outcome.Success(it) }
+            ?: Outcome.Failure(AppError.Unknown(message = "Fake session has no file"))
+    }
 
     override suspend fun downloadFile(fileId: Int): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun cancelDownload(fileId: Int): Outcome<Unit> = Outcome.Success(Unit)

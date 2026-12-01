@@ -15,7 +15,11 @@ object ConversationRoute {
 object PlayerRoute {
     const val CHAT_ID_ARG = "chatId"
     const val MESSAGE_ID_ARG = "messageId"
+    const val GALLERY_ARG = "gallery"
     const val PATTERN = "player/{$CHAT_ID_ARG}/{$MESSAGE_ID_ARG}"
+    const val GALLERY_PATTERN = "gallery/{$CHAT_ID_ARG}/{$MESSAGE_ID_ARG}"
 
     fun route(chatId: Long, messageId: Long): String = "player/$chatId/$messageId"
+
+    fun gallery(chatId: Long, messageId: Long): String = "gallery/$chatId/$messageId"
 }

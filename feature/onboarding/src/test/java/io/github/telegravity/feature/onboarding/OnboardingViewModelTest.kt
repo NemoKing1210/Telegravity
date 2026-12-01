@@ -10,13 +10,13 @@ import io.github.telegravity.core.model.AccountInfo
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.AuthState
 import io.github.telegravity.core.model.ConnectionState
 import io.github.telegravity.core.model.ProxyConfig
 import io.github.telegravity.core.model.ProxyDraft
 import io.github.telegravity.core.model.ProxyMode
 import io.github.telegravity.core.model.ProxyValidation
-import io.github.telegravity.core.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -309,7 +309,7 @@ class OnboardingViewModelTest {
             state.value = state.value.copy(language = language)
         }
 
-        override suspend fun setTheme(theme: ThemeMode) = Unit
+        override suspend fun updateAppearance(change: AppearanceChange): Outcome<Unit> = Outcome.Success(Unit)
         override suspend fun setCacheLimitMiB(limitMiB: Int) = Unit
         override suspend fun setSelectedAccount(id: AccountId?) = Unit
         override suspend fun setResumePlayback(enabled: Boolean) = Unit

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 
@@ -140,7 +141,7 @@ internal class DemoTelegramSession(
     override suspend fun getFile(fileId: Int): Outcome<TdFileState> {
         val kind = content.mediaKind(fileId)
             ?: return Outcome.Failure(AppError.NotFound("Demo has no file $fileId"))
-        val state = media.fileFor(kind, fileId)
+        val state = withContext(Dispatchers.IO) { media.fileFor(kind, fileId) }
             ?: return Outcome.Failure(AppError.NotFound("Demo has no file $fileId"))
         _fileStates.update { it + (fileId to state) }
         return Outcome.Success(state)

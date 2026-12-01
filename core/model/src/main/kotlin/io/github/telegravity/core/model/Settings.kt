@@ -13,12 +13,44 @@ enum class AppLanguage(val languageTag: String?) {
 
 enum class ThemeMode {
     DARK,
-    SYSTEM
+    BLACK,
+    SLATE
+}
+
+enum class AccentColor { BLUE, VIOLET, MINT, AMBER, ROSE }
+
+enum class InterfaceScale(val percent: Int) {
+    STANDARD(100),
+    LARGE(110),
+    EXTRA_LARGE(120)
+}
+
+data class AppAppearance(
+    val theme: ThemeMode = ThemeMode.DARK,
+    val accent: AccentColor = AccentColor.BLUE,
+    val scale: InterfaceScale = InterfaceScale.STANDARD,
+    val focusAnimation: Boolean = true
+)
+
+sealed interface AppearanceChange {
+    data class SelectTheme(val theme: ThemeMode) : AppearanceChange
+    data class SelectAccent(val accent: AccentColor) : AppearanceChange
+    data class SelectScale(val scale: InterfaceScale) : AppearanceChange
+    data class SetFocusAnimation(val enabled: Boolean) : AppearanceChange
+    data object Reset : AppearanceChange
+}
+
+fun AppAppearance.withChange(change: AppearanceChange): AppAppearance = when (change) {
+    is AppearanceChange.SelectTheme -> copy(theme = change.theme)
+    is AppearanceChange.SelectAccent -> copy(accent = change.accent)
+    is AppearanceChange.SelectScale -> copy(scale = change.scale)
+    is AppearanceChange.SetFocusAnimation -> copy(focusAnimation = change.enabled)
+    AppearanceChange.Reset -> AppAppearance()
 }
 
 data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
-    val theme: ThemeMode = ThemeMode.DARK,
+    val appearance: AppAppearance = AppAppearance(),
     val cacheLimitMiB: Int = DEFAULT_CACHE_LIMIT_MIB,
     val selectedAccountId: AccountId? = null,
     val resumePlayback: Boolean = true

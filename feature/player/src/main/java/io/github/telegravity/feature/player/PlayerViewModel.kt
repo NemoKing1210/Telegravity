@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.telegravity.core.domain.AccountRepository
 import io.github.telegravity.core.domain.FavoritesRepository
 import io.github.telegravity.core.domain.MediaRepository
+import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.domain.SettingsRepository
@@ -28,10 +29,13 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -79,6 +83,7 @@ data class PlayerUiState(
 }
 
 sealed interface PlayerAction {
+    data class BrowsePhoto(val forward: Boolean) : PlayerAction
     data object TogglePlay : PlayerAction
     data class SeekBy(val deltaMs: Long) : PlayerAction
 
@@ -109,23 +114,34 @@ sealed interface PlayerAction {
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val mediaRepository: MediaRepository,
     private val progressRepository: PlaybackProgressRepository,
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val favorites: FavoritesRepository,
-    private val engines: PlaybackEngineFactory
+    private val engines: PlaybackEngineFactory,
+    messages: MessageRepository
 ) : ViewModel() {
 
     private val chatId = savedStateHandle.get<Long>(PlayerRoute.CHAT_ID_ARG)
     private val messageId = savedStateHandle.get<Long>(PlayerRoute.MESSAGE_ID_ARG)
+    val isGallery = savedStateHandle.get<Boolean>(PlayerRoute.GALLERY_ARG) == true
+    private val selection = savedStateHandle.getStateFlow(GALLERY_SELECTION, messageId)
     private val validRoute = chatId != null && messageId != null
+    val photoPosition: StateFlow<PhotoGalleryPosition?> = if (isGallery && chatId != null) {
+        combine(messages.observeMedia(ChatId(chatId)), accounts.account, selection) { items, account, selected ->
+            if (account == null || selected == null) null else photoGalleryPosition(items, account.id, selected)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    } else {
+        MutableStateFlow(null)
+    }
 
     private val _state = MutableStateFlow(PlayerUiState(loading = validRoute))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     private var engine: PlaybackEngine? = null
+    private var loadJob: Job? = null
     private var key: MediaKey? = null
     private var ticker: Job? = null
     private var favoriteWatcher: Job? = null
@@ -150,6 +166,7 @@ class PlayerViewModel @Inject constructor(
 
     fun onAction(action: PlayerAction) {
         when (action) {
+            is PlayerAction.BrowsePhoto -> load(photoPosition.value.neighborOf(selection.value, action.forward))
             PlayerAction.TogglePlay -> togglePlay()
             is PlayerAction.SeekBy -> seekBy(action.deltaMs)
             is PlayerAction.SeekTo -> seekTo(action.positionMs)
@@ -173,6 +190,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun releasePlayback() {
+        loadJob?.cancel()
         stop()
         _state.update { it.copy(isPlaying = false, buffering = false) }
     }
@@ -182,11 +200,17 @@ class PlayerViewModel @Inject constructor(
         super.onCleared()
     }
 
-    /** A retry is not a fresh start, so it never asks about the saved position again. */
-    private fun load() {
+    private fun load(message: Long? = selection.value) {
         val chat = chatId ?: return
-        val message = messageId ?: return
-        viewModelScope.launch {
+        if (message == null) return
+        loadJob?.cancel()
+        if (message != selection.value) {
+            stop()
+            key = null
+            _state.value = PlayerUiState()
+            savedStateHandle[GALLERY_SELECTION] = message
+        }
+        loadJob = viewModelScope.launch {
             stop()
             _state.update { it.copy(loading = true, error = null) }
             val account = accounts.account.first()?.id
@@ -198,7 +222,11 @@ class PlayerViewModel @Inject constructor(
             key = mediaKey
             when (val result = mediaRepository.resolve(mediaKey)) {
                 is Outcome.Failure -> fail(result.error)
-                is Outcome.Success -> start(result.value, mediaKey)
+                is Outcome.Success -> if (isGallery && result.value.kind != MediaKind.PHOTO) {
+                    fail(AppError.Unsupported("Gallery item is no longer a photo"))
+                } else {
+                    start(result.value, mediaKey)
+                }
             }
         }
     }
@@ -208,6 +236,11 @@ class PlayerViewModel @Inject constructor(
         if (fileId == null) {
             fail(AppError.Unsupported("This media type cannot be played"))
             return
+        }
+        favoriteWatcher = viewModelScope.launch {
+            favorites.isFavorite(mediaKey).collect { favorite ->
+                _state.update { it.copy(isFavorite = favorite) }
+            }
         }
         if (item.kind == MediaKind.PHOTO) {
             downloadFile(item, mediaKey, photo = true)
@@ -244,12 +277,6 @@ class PlayerViewModel @Inject constructor(
         created.setSpeed(_state.value.speed)
         if (prompt != null) {
             created.pause()
-        }
-        favoriteWatcher?.cancel()
-        favoriteWatcher = viewModelScope.launch {
-            favorites.isFavorite(mediaKey).collect { favorite ->
-                _state.update { it.copy(isFavorite = favorite) }
-            }
         }
         startTicker(item)
     }
@@ -332,7 +359,7 @@ class PlayerViewModel @Inject constructor(
         val target = !_state.value.isFavorite
         viewModelScope.launch {
             favorites.setFavorite(mediaKey, target)
-            _state.update { it.copy(isFavorite = target) }
+            if (key == mediaKey) _state.update { it.copy(isFavorite = target) }
         }
     }
 
@@ -488,6 +515,7 @@ class PlayerViewModel @Inject constructor(
         const val SAVE_INTERVAL_MS = 5_000L
         const val FALLBACK_TIMEOUT_MS = 10 * 60_000L
         const val FILE_TIMEOUT_MS = 2 * 60_000L
+        const val GALLERY_SELECTION = "gallerySelection"
     }
 }
 

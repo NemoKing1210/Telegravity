@@ -46,6 +46,45 @@ class ConversationScreenTest {
         composeRule.onNodeWithTag("media_grid_2_0").assertIsDisplayed()
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun dpadOpensOnlyPhotosFromTheGallery() {
+        val opened = mutableListOf<MediaKey>()
+        val photo = mediaMessage(3, MediaKind.PHOTO)
+        setContent(
+            initial = initialState.copy(messages = initialState.messages + photo),
+            onOpenMedia = { opened += it }
+        )
+        leaveTouchMode()
+        val photosTab = composeRule.onNodeWithTag("conversation_tab_photos")
+        photosTab.performSemanticsAction(SemanticsActions.RequestFocus)
+        photosTab.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithTag("conversation_photo_grid").assertIsDisplayed()
+        composeRule.onNodeWithTag("media_grid_2_0").assertDoesNotExist()
+        photosTab.performKeyInput { pressKey(Key.DirectionDown) }
+        val tile = composeRule.onNodeWithTag("media_grid_3_0")
+        tile.assertIsFocused()
+        tile.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        assertEquals(listOf(photo.media.single().key), opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun pagingFromAnEmptyGalleryMovesFocusToTheFirstPhoto() {
+        setContent(
+            initial = initialState.copy(tab = ConversationTab.PHOTOS),
+            olderPhoto = mediaMessage(3, MediaKind.PHOTO)
+        )
+        leaveTouchMode()
+        val more = composeRule.onNodeWithTag("conversation_media_load_older")
+        more.performSemanticsAction(SemanticsActions.RequestFocus)
+        more.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithTag("media_grid_3_0").assertIsFocused()
+    }
+
     @Test
     fun selectingAMessageOpensDetailsAndClosingReturnsToTheTimeline() {
         setContent()
@@ -217,14 +256,25 @@ class ConversationScreenTest {
         composeRule.waitForIdle()
     }
 
-    private fun setContent(initial: ConversationUiState = initialState, onBack: () -> Unit = {}) {
+    private fun setContent(
+        initial: ConversationUiState = initialState,
+        onOpenMedia: (MediaKey) -> Unit = {},
+        olderPhoto: MessageSummary? = null,
+        onBack: () -> Unit = {}
+    ) {
         composeRule.setContent {
             var state by remember { mutableStateOf(initial) }
             ConversationContent(
                 state = state,
-                onAction = { action -> state = reduce(state, action) },
+                onAction = { action ->
+                    state = if (action == ConversationAction.LoadOlder && olderPhoto != null) {
+                        state.copy(messages = state.messages + olderPhoto)
+                    } else {
+                        reduce(state, action)
+                    }
+                },
                 onBack = onBack,
-                onOpenMedia = {}
+                onOpenMedia = onOpenMedia
             )
         }
     }
@@ -268,14 +318,14 @@ class ConversationScreenTest {
             text = "Message $id"
         )
 
-        fun mediaMessage(id: Long) = MessageSummary(
+        fun mediaMessage(id: Long, kind: MediaKind = MediaKind.VIDEO) = MessageSummary(
             id = MessageId(id),
             chatId = ChatId(42),
             dateEpochMs = 1_700_000_000_000 + id,
             media = listOf(
                 MediaItem(
                     key = MediaKey(AccountId(7), ChatId(42), MessageId(id)),
-                    kind = MediaKind.VIDEO,
+                    kind = kind,
                     fileName = "clip $id.mp4",
                     fileId = 100 + id.toInt(),
                     durationMs = 90_000

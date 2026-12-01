@@ -1,12 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_title">Библиотека</string>
+    <string name="library_title">Медиатека</string>
     <string name="library_favorites_title">Избранное</string>
     <string name="library_tab_history">История</string>
+    <string name="library_filter_all">Все</string>
+    <string name="library_filter_files">Файлы</string>
+    <string name="library_filter_in_progress">В процессе</string>
+    <string name="library_filter_completed">Просмотрено</string>
+    <string name="library_completed">Просмотрено</string>
+    <string name="library_filtered_empty">Нет материалов по этому фильтру.</string>
+    <string name="library_filtered_more">Можно загрузить ещё записи из избранного.</string>
+    <string name="library_favorites_unavailable">Материалы из избранного недоступны.</string>
+    <string name="library_load_more">Загрузить ещё</string>
+    <string name="library_loading_more">Загружаем…</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
     <string name="library_progress">Просмотрено %1$d%%</string>
-    <string name="library_loading">Загрузка библиотеки…</string>
-    <string name="library_error">Не удалось загрузить библиотеку.</string>
-    <string name="library_cached_error">Не удалось обновить библиотеку. Показаны сохранённые записи.</string>
+    <string name="library_loading">Загрузка медиатеки…</string>
+    <string name="library_error">Не удалось загрузить медиатеку.</string>
+    <string name="library_cached_error">Не удалось обновить медиатеку. Показаны сохранённые записи.</string>
     <string name="library_retry">Повторить</string>
     <string name="library_empty_favorites_title">В избранном пусто</string>
     <string name="library_empty_favorites_body">Добавьте медиа в избранное в чате или в плеере, и оно появится здесь.</string>

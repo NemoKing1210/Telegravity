@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.media.MediaMetadataRetriever
 import io.github.telegravity.app.R
 import io.github.telegravity.core.telegram.file.TdFileState
 import java.io.BufferedOutputStream
@@ -29,28 +30,36 @@ internal class DemoMediaFiles(private val context: Context) : DemoMediaSource {
             return null
         }
         val file = File(root, fileName(kind, fileId))
-        ensure(file) { write(kind, file) }
+        ensure(file) { write(kind, file, fileId) }
         return stateOf(fileId, file)
     }
 
     private fun matchesKind(kind: DemoMediaKind, fileId: Int): Boolean = when (kind) {
-        DemoMediaKind.PHOTO -> fileId == DemoContent.PHOTO_FILE_ID
+        DemoMediaKind.PHOTO -> fileId == DemoContent.PHOTO_FILE_ID || fileId == DemoContent.PHOTO_ALT_FILE_ID
+        DemoMediaKind.PHOTO_PREVIEW ->
+            fileId == DemoContent.PHOTO_PREVIEW_FILE_ID || fileId == DemoContent.PHOTO_ALT_PREVIEW_FILE_ID
         DemoMediaKind.VIDEO -> fileId == DemoContent.VIDEO_FILE_ID
+        DemoMediaKind.VIDEO_PREVIEW -> fileId == DemoContent.VIDEO_PREVIEW_FILE_ID
         DemoMediaKind.AUDIO -> fileId == DemoContent.AUDIO_FILE_ID
         DemoMediaKind.DOCUMENT -> fileId == DemoContent.DOCUMENT_FILE_ID
     }
 
     private fun fileName(kind: DemoMediaKind, fileId: Int): String = when (kind) {
         DemoMediaKind.PHOTO -> "photo_$fileId.png"
+        DemoMediaKind.PHOTO_PREVIEW -> "photo_preview_$fileId.png"
         DemoMediaKind.VIDEO -> "video_$fileId.mp4"
+        DemoMediaKind.VIDEO_PREVIEW -> "video_preview_$fileId.jpg"
         DemoMediaKind.AUDIO -> "audio_$fileId.wav"
         DemoMediaKind.DOCUMENT -> "document_$fileId.txt"
     }
 
-    private fun write(kind: DemoMediaKind, file: File) {
+    private fun write(kind: DemoMediaKind, file: File, fileId: Int) {
+        val alternate = fileId == DemoContent.PHOTO_ALT_FILE_ID || fileId == DemoContent.PHOTO_ALT_PREVIEW_FILE_ID
         when (kind) {
-            DemoMediaKind.PHOTO -> writePhoto(file)
+            DemoMediaKind.PHOTO -> writePhoto(file, PHOTO_WIDTH, PHOTO_HEIGHT, alternate)
+            DemoMediaKind.PHOTO_PREVIEW -> writePhoto(file, 480, 270, alternate)
             DemoMediaKind.VIDEO -> copyVideo(file)
+            DemoMediaKind.VIDEO_PREVIEW -> writeVideoPreview(file)
             DemoMediaKind.AUDIO -> writeAudio(file)
             DemoMediaKind.DOCUMENT -> writeDocument(file)
         }
@@ -64,21 +73,21 @@ internal class DemoMediaFiles(private val context: Context) : DemoMediaSource {
         writer()
     }
 
-    private fun writePhoto(file: File) {
-        val bitmap = Bitmap.createBitmap(PHOTO_WIDTH, PHOTO_HEIGHT, Bitmap.Config.ARGB_8888)
+    private fun writePhoto(file: File, width: Int, height: Int, alternate: Boolean) {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
             val paint = Paint().apply {
                 shader = LinearGradient(
                     0f,
                     0f,
-                    PHOTO_WIDTH.toFloat(),
-                    PHOTO_HEIGHT.toFloat(),
-                    photoGradientStart,
-                    photoGradientEnd,
+                    width.toFloat(),
+                    height.toFloat(),
+                    if (alternate) 0xFF173B39.toInt() else photoGradientStart,
+                    if (alternate) 0xFF58A886.toInt() else photoGradientEnd,
                     Shader.TileMode.CLAMP
                 )
             }
-            Canvas(bitmap).drawRect(0f, 0f, PHOTO_WIDTH.toFloat(), PHOTO_HEIGHT.toFloat(), paint)
+            Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
             FileOutputStream(file).use { output ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                     "Could not encode the demo photo"
@@ -92,6 +101,23 @@ internal class DemoMediaFiles(private val context: Context) : DemoMediaSource {
     private fun copyVideo(file: File) {
         context.assets.open(VIDEO_ASSET).use { input ->
             file.outputStream().use { output -> input.copyTo(output) }
+        }
+    }
+
+    private fun writeVideoPreview(file: File) {
+        val source = File(root, fileName(DemoMediaKind.VIDEO, DemoContent.VIDEO_FILE_ID))
+        ensure(source) { copyVideo(source) }
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(source.path)
+            val bitmap = retriever.getFrameAtTime(1_000_000L) ?: return
+            try {
+                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            } finally {
+                bitmap.recycle()
+            }
+        } finally {
+            retriever.release()
         }
     }
 

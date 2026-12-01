@@ -1,6 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Настройки</string>
+    <string name="settings_appearance_title">Внешний вид</string>
+    <string name="settings_appearance_theme">Тема</string>
+    <string name="settings_theme_cinema">Кино</string>
+    <string name="settings_theme_black">Чёрная</string>
+    <string name="settings_theme_slate">Сине-серая</string>
+    <string name="settings_appearance_accent">Акцентный цвет</string>
+    <string name="settings_accent_blue">Синий</string>
+    <string name="settings_accent_violet">Фиолетовый</string>
+    <string name="settings_accent_mint">Мятный</string>
+    <string name="settings_accent_amber">Янтарный</string>
+    <string name="settings_accent_rose">Розовый</string>
+    <string name="settings_appearance_scale">Масштаб интерфейса</string>
+    <string name="settings_scale_percent">%1$d%%</string>
+    <string name="settings_appearance_focus_animation">Анимация фокуса</string>
+    <string name="settings_appearance_focus_on">Вкл.</string>
+    <string name="settings_appearance_focus_off">Выкл.</string>
+    <string name="settings_appearance_reset">Сбросить внешний вид</string>
     <string name="settings_back">Назад</string>
     <string name="settings_account_title">Аккаунт</string>
     <string name="settings_account_unknown">Нет входа</string>

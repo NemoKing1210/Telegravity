@@ -50,7 +50,8 @@ fun HomeScreen(
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
     onBrowseChats: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel = hiltViewModel(),
+    artwork: @Composable (Long, Long) -> Unit = { _, _ -> }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     HomeContent(
@@ -58,7 +59,8 @@ fun HomeScreen(
         onAction = viewModel::onAction,
         onOpenMedia = onOpenMedia,
         onBrowseChats = onBrowseChats,
-        modifier = modifier
+        modifier = modifier,
+        artwork = artwork
     )
 }
 
@@ -68,7 +70,8 @@ fun HomeContent(
     onAction: (HomeAction) -> Unit,
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
     onBrowseChats: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    artwork: @Composable (Long, Long) -> Unit = { _, _ -> }
 ) {
     val metrics = currentGravityMetrics(railVisible = true)
     Column(
@@ -100,7 +103,8 @@ fun HomeContent(
                 ContinueWatchingShelf(
                     state = state,
                     onOpenMedia = onOpenMedia,
-                    columns = metrics.mediaColumns
+                    columns = metrics.mediaColumns,
+                    artwork = artwork
                 )
                 Spacer(Modifier.height(GravitySpacing.md))
                 BrowseChatsEntry(
@@ -121,7 +125,8 @@ fun HomeContent(
 private fun ColumnScope.ContinueWatchingShelf(
     state: HomeUiState,
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
-    columns: Int
+    columns: Int,
+    artwork: @Composable (Long, Long) -> Unit
 ) {
     val focusMemory = rememberGravityFocusMemory()
     val gridState = rememberLazyGridState()
@@ -193,7 +198,8 @@ private fun ColumnScope.ContinueWatchingShelf(
                 supportingText = stringResource(R.string.home_progress, item.percentWatched),
                 progressLabel = positionLabel(item),
                 progress = item.progress.fraction,
-                iconRes = DsR.drawable.gravity_ic_video
+                iconRes = DsR.drawable.gravity_ic_video,
+                artwork = { artwork(item.chatId, item.messageId) }
             )
         }
     }

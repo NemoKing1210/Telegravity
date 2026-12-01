@@ -3,6 +3,20 @@
     <string name="library_title">Library</string>
     <string name="library_favorites_title">Favorites</string>
     <string name="library_tab_history">History</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_files">Files</string>
+    <string name="library_filter_in_progress">In progress</string>
+    <string name="library_filter_completed">Completed</string>
+    <string name="library_completed">Watched</string>
+    <string name="library_filtered_empty">No items match this filter.</string>
+    <string name="library_filtered_more">More favorites are available to load.</string>
+    <string name="library_favorites_unavailable">Favorite media is unavailable.</string>
+    <string name="library_load_more">Load more</string>
+    <string name="library_loading_more">Loading more…</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="library_progress">%1$d%% watched</string>
     <string name="library_loading">Loading library…</string>
     <string name="library_error">The library could not be loaded.</string>

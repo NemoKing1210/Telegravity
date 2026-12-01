@@ -72,6 +72,48 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun historyUsesTheResumeCompletionRuleAndKeepsItsOwnFilter() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(
+            playback(chatId = 5, messageId = 9, position = 94_999),
+            playback(chatId = 5, messageId = 10, position = 95_000)
+        )
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.onAction(LibraryAction.SelectFilter(LibraryFilter.PHOTO))
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.HISTORY))
+        viewModel.onAction(LibraryAction.SelectFilter(LibraryFilter.COMPLETED))
+        advanceUntilIdle()
+
+        assertEquals(listOf(10L), viewModel.state.value.visibleEntries.map { it.messageId })
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.FAVORITES))
+        advanceUntilIdle()
+        assertEquals(LibraryFilter.PHOTO, viewModel.state.value.filter)
+    }
+
+    @Test
+    fun aFavoriteFilterFindsMatchingItemsInTheNextPage() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        favorites.keys.value = (1L..21L).map { MediaKey(AccountId(1), ChatId(5), MessageId(it)) }.toSet()
+        media.photoId = MessageId(21)
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(LibraryAction.SelectFilter(LibraryFilter.PHOTO))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.visibleEntries.isEmpty())
+        assertTrue(viewModel.state.value.hasMoreFavorites)
+        media.resolvedKeys.clear()
+        viewModel.onAction(LibraryAction.LoadMoreFavorites)
+        advanceUntilIdle()
+
+        assertEquals(listOf(21L), viewModel.state.value.visibleEntries.map { it.messageId })
+        assertEquals(listOf(MessageId(21)), media.resolvedKeys.map { it.messageId })
+        assertFalse(viewModel.state.value.hasMoreFavorites)
+    }
+
+    @Test
     fun resolvesFavoriteMediaToATitle() = runTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         favorites.keys.value = setOf(MediaKey(AccountId(1), ChatId(5), MessageId(11)))
@@ -81,7 +123,8 @@ class LibraryViewModelTest {
 
         val state = viewModel.state.value
         assertEquals(1, state.favorites.size)
-        assertEquals("Documentaries", state.favorites.first().title)
+        assertEquals("Saved clip", state.favorites.first().title)
+        assertEquals("Documentaries", state.favorites.first().sourceTitle)
         assertEquals(11L, state.favorites.first().messageId)
     }
 
@@ -95,6 +138,24 @@ class LibraryViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.state.value.favorites.isEmpty())
+    }
+
+    @Test
+    fun protectedFavoritesAndForeignAccountKeysDoNotAppear() = runTest {
+        val own = MediaKey(AccountId(1), ChatId(5), MessageId(8))
+        val protected = own.copy(messageId = MessageId(9))
+        val foreign = own.copy(accountId = AccountId(2))
+        favorites.keys.value = linkedSetOf(own, protected, foreign)
+        media.protectedId = protected.messageId
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertEquals(listOf(8L), viewModel.state.value.visibleEntries.map { it.messageId })
+        assertFalse(foreign in media.resolvedKeys)
+        media.savable.value = emptySet()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.visibleEntries.isEmpty())
     }
 
     @Test
@@ -264,20 +325,30 @@ private class FakeFavoritesRepository : FavoritesRepository {
 
 private class FakeMediaRepository : MediaRepository {
     var failure: AppError? = null
+    var photoId: MessageId? = null
+    var protectedId: MessageId? = null
+    val resolvedKeys = mutableListOf<MediaKey>()
+    val savable = MutableStateFlow<Set<MediaKey>?>(null)
+
+    override fun observeSavableFavorites(keys: Set<MediaKey>): Flow<Set<MediaKey>> =
+        savable.map { allowed -> if (allowed == null) keys else keys.intersect(allowed) }
 
     override fun observeDownload(key: MediaKey): Flow<FileDownload> = flowOf(
         FileDownload(key, DownloadState.NOT_DOWNLOADED, 0, null, null)
     )
 
     override suspend fun resolve(key: MediaKey): Outcome<MediaItem> {
+        resolvedKeys += key
         failure?.let { return Outcome.Failure(it) }
         return Outcome.Success(
             MediaItem(
                 key = key,
-                kind = MediaKind.VIDEO,
+                kind = if (key.messageId == photoId) MediaKind.PHOTO else MediaKind.VIDEO,
                 fileName = "clip.mp4",
                 fileId = 1,
-                durationMs = 90_000
+                durationMs = 90_000,
+                caption = "Saved clip",
+                canBeSaved = key.messageId != protectedId
             )
         )
     }

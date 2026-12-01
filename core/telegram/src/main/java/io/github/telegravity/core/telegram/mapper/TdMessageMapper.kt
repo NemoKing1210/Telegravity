@@ -31,7 +31,10 @@ object TdMessageMapper {
             dateEpochMs = (message.long("date") ?: 0) * 1000L,
             senderName = message.string("author_signature")?.takeIf { it.isNotBlank() },
             text = textOf(content),
-            media = content?.let { mediaOf(it, key, caption, canBeSaved) }.orEmpty(),
+            media = content?.let {
+                val items = mediaOf(it, key, caption, canBeSaved)
+                if (hidePreview(it, canBeSaved)) items.map { item -> item.copy(previewFileId = null) } else items
+            }.orEmpty(),
             isEdited = (message.long("edit_date") ?: 0) > 0
         )
     }
@@ -72,7 +75,7 @@ object TdMessageMapper {
 
     private fun photo(photo: JsonObject?, key: MediaKey, caption: String?, canBeSaved: Boolean): MediaItem? {
         val sizes = photo?.objects("sizes").orEmpty()
-        val largest = sizes.maxByOrNull { (it.int("width") ?: 0) * (it.int("height") ?: 0) } ?: return null
+        val largest = sizes.maxByOrNull { it.area() } ?: return null
         val file = largest.obj("photo") ?: return null
         val fileId = file.int("id") ?: return null
         return MediaItem(
@@ -85,7 +88,11 @@ object TdMessageMapper {
             width = largest.int("width"),
             height = largest.int("height"),
             caption = caption,
-            canBeSaved = canBeSaved
+            canBeSaved = canBeSaved,
+            previewFileId = sizes.filter { it.validPreviewDimensions() }
+                .maxByOrNull { it.area() }
+                ?.obj("photo")
+                ?.int("id")
         )
     }
 
@@ -111,7 +118,8 @@ object TdMessageMapper {
             width = media.int("width"),
             height = media.int("height"),
             caption = caption,
-            canBeSaved = canBeSaved
+            canBeSaved = canBeSaved,
+            previewFileId = media.previewFileId()
         )
     }
 
@@ -128,7 +136,8 @@ object TdMessageMapper {
             sizeBytes = file.long("size")?.takeIf { it > 0 },
             durationMs = audio.int("duration")?.times(1000L),
             caption = caption,
-            canBeSaved = canBeSaved
+            canBeSaved = canBeSaved,
+            previewFileId = audio.previewFileId()
         )
     }
 
@@ -151,7 +160,26 @@ object TdMessageMapper {
             mimeType = mime,
             sizeBytes = file.long("size")?.takeIf { it > 0 },
             caption = caption,
-            canBeSaved = canBeSaved
+            canBeSaved = canBeSaved,
+            previewFileId = document.previewFileId()
         )
     }
+
+    private fun hidePreview(content: JsonObject, canBeSaved: Boolean): Boolean =
+        !canBeSaved || content.boolean("has_spoiler") == true || content.boolean("is_secret") == true
+
+    private fun JsonObject.previewFileId(): Int? {
+        val thumbnail = obj("thumbnail") ?: return null
+        val format = thumbnail.obj("format")?.type()
+        return thumbnail.obj("file")?.int("id")
+            ?.takeIf { format in STILL_THUMBNAIL_FORMATS && thumbnail.validPreviewDimensions() }
+    }
+
+    private fun JsonObject.validPreviewDimensions(): Boolean =
+        (int("width") ?: 0) in 1..PREVIEW_MAX_EDGE && (int("height") ?: 0) in 1..PREVIEW_MAX_EDGE
+
+    private fun JsonObject.area(): Long = (int("width") ?: 0).toLong() * (int("height") ?: 0)
+
+    private const val PREVIEW_MAX_EDGE = 640
+    private val STILL_THUMBNAIL_FORMATS = setOf("thumbnailFormatJpeg", "thumbnailFormatPng", "thumbnailFormatWebp")
 }

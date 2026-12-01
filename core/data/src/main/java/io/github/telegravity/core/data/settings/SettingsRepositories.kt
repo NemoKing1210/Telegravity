@@ -12,16 +12,17 @@ import io.github.telegravity.core.model.AccountInfo
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.ProxyConfig
 import io.github.telegravity.core.model.ProxyValidation
 import io.github.telegravity.core.model.ProxyValidator
-import io.github.telegravity.core.model.ThemeMode
 import io.github.telegravity.core.preferences.AccountSlotStore
 import io.github.telegravity.core.preferences.ProxyDataStore
 import io.github.telegravity.core.preferences.SettingsDataStore
 import io.github.telegravity.core.security.SecretStore
 import io.github.telegravity.core.telegram.session.TdLibPathsProvider
 import io.github.telegravity.core.telegram.session.TelegramSession
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -41,7 +42,12 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setLanguage(language: AppLanguage) = store.setLanguage(language)
 
-    override suspend fun setTheme(theme: ThemeMode) = store.setTheme(theme)
+    override suspend fun updateAppearance(change: AppearanceChange): Outcome<Unit> = try {
+        store.updateAppearance(change)
+        Outcome.Success(Unit)
+    } catch (_: IOException) {
+        Outcome.Failure(AppError.Unknown(message = "Could not save appearance preferences"))
+    }
 
     override suspend fun setCacheLimitMiB(limitMiB: Int) = store.setCacheLimitMiB(limitMiB)
 

@@ -10,9 +10,11 @@ import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.ProxyRepository
 import io.github.telegravity.core.domain.SettingsRepository
 import io.github.telegravity.core.model.AccountInfo
+import io.github.telegravity.core.model.AppAppearance
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.AuthState
 import io.github.telegravity.core.model.ConnectionState
 import io.github.telegravity.core.model.ProxyConfig
@@ -33,6 +35,7 @@ data class SettingsUiState(
     val proxy: ProxyConfig = ProxyConfig.Direct,
     val proxyEditor: ProxyEditorUiState = ProxyEditorUiState(),
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val appearance: AppAppearance = AppAppearance(),
     val resumePlayback: Boolean = true,
     val cacheLimitMiB: Int = AppSettings.DEFAULT_CACHE_LIMIT_MIB,
     val loggingOut: Boolean = false,
@@ -114,6 +117,7 @@ class SettingsViewModel @Inject constructor(
             proxy = proxy,
             proxyEditor = selected.proxyEditor,
             language = appSettings.language,
+            appearance = appSettings.appearance,
             resumePlayback = appSettings.resumePlayback,
             cacheLimitMiB = appSettings.cacheLimitMiB,
             loggingOut = selected.transient.loggingOut,
@@ -217,6 +221,13 @@ class SettingsViewModel @Inject constructor(
     /** The UI re-reads its resources as soon as the persisted language changes. */
     fun setLanguage(language: AppLanguage) {
         viewModelScope.launch { settings.setLanguage(language) }
+    }
+
+    fun changeAppearance(change: AppearanceChange) {
+        viewModelScope.launch {
+            val result = settings.updateAppearance(change)
+            setError((result as? Outcome.Failure)?.error)
+        }
     }
 
     /** The player reads this before every start, so the next open already follows the choice. */

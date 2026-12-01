@@ -31,7 +31,9 @@ internal data class DemoStrings(
 /** The kinds of media a demo file id can describe. */
 internal enum class DemoMediaKind {
     PHOTO,
+    PHOTO_PREVIEW,
     VIDEO,
+    VIDEO_PREVIEW,
     AUDIO,
     DOCUMENT
 }
@@ -203,7 +205,15 @@ internal class DemoContent(
             DemoMediaKind.DOCUMENT,
             strings.documentCaption
         ),
-        demoMessage(MEDIA_ID, 6, 1, textContent(strings.mediaText), null, strings.mediaText)
+        demoMessage(MEDIA_ID, 6, 1, textContent(strings.mediaText), null, strings.mediaText),
+        demoMessage(
+            MEDIA_ID,
+            7,
+            0,
+            photoContent(strings.photoCaption, PHOTO_ALT_FILE_ID, PHOTO_BYTES),
+            DemoMediaKind.PHOTO,
+            strings.photoCaption
+        )
     )
 
     private fun textMessages(chatId: Long, texts: List<String>): List<DemoMessage> {
@@ -255,7 +265,11 @@ internal class DemoContent(
         const val ARCHIVE_ID = 1005L
 
         const val PHOTO_FILE_ID = 501
+        const val PHOTO_PREVIEW_FILE_ID = 502
+        const val PHOTO_ALT_FILE_ID = 503
+        const val PHOTO_ALT_PREVIEW_FILE_ID = 504
         const val VIDEO_FILE_ID = 601
+        const val VIDEO_PREVIEW_FILE_ID = 602
         const val AUDIO_FILE_ID = 701
         const val DOCUMENT_FILE_ID = 801
 
@@ -271,7 +285,11 @@ internal class DemoContent(
 
         private val MEDIA_FILES: Map<Int, DemoMediaKind> = mapOf(
             PHOTO_FILE_ID to DemoMediaKind.PHOTO,
+            PHOTO_PREVIEW_FILE_ID to DemoMediaKind.PHOTO_PREVIEW,
+            PHOTO_ALT_FILE_ID to DemoMediaKind.PHOTO,
+            PHOTO_ALT_PREVIEW_FILE_ID to DemoMediaKind.PHOTO_PREVIEW,
             VIDEO_FILE_ID to DemoMediaKind.VIDEO,
+            VIDEO_PREVIEW_FILE_ID to DemoMediaKind.VIDEO_PREVIEW,
             AUDIO_FILE_ID to DemoMediaKind.AUDIO,
             DOCUMENT_FILE_ID to DemoMediaKind.DOCUMENT
         )

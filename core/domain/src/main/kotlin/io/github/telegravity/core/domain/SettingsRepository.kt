@@ -4,15 +4,15 @@ import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.AccountInfo
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.ProxyConfig
-import io.github.telegravity.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
     val settings: Flow<AppSettings>
 
     suspend fun setLanguage(language: AppLanguage)
-    suspend fun setTheme(theme: ThemeMode)
+    suspend fun updateAppearance(change: AppearanceChange): Outcome<Unit>
     suspend fun setCacheLimitMiB(limitMiB: Int)
     suspend fun setSelectedAccount(id: AccountId?)
     suspend fun setResumePlayback(enabled: Boolean)

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.telegravity.core.domain.AccountRepository
 import io.github.telegravity.core.domain.FavoritesRepository
 import io.github.telegravity.core.domain.MediaRepository
+import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.domain.SettingsRepository
@@ -16,6 +17,7 @@ import io.github.telegravity.core.model.AccountInfo
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.DownloadState
 import io.github.telegravity.core.model.FileDownload
@@ -23,14 +25,15 @@ import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
+import io.github.telegravity.core.model.MessageSummary
 import io.github.telegravity.core.model.PlaybackProgress
-import io.github.telegravity.core.model.ThemeMode
 import io.github.telegravity.core.navigation.PlayerRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -59,6 +62,7 @@ class PlayerViewModelTest {
     private val settings = FakeSettingsRepository()
     private val favorites = FakeFavoritesRepository()
     private val engines = FakeEngineFactory()
+    private val messages = GalleryMessages()
 
     @Test
     fun missingRouteFailsWithoutCreatingAnEngine() = runTest {
@@ -69,7 +73,8 @@ class PlayerViewModelTest {
             accounts,
             settings,
             favorites,
-            engines
+            engines,
+            messages
         )
 
         val state = viewModel.state.value
@@ -437,11 +442,39 @@ class PlayerViewModelTest {
         releasePlayback()
     }
 
-    private fun playerViewModel(): PlayerViewModel = PlayerViewModel(
+    @Test
+    fun galleryCanLeaveAnIncompleteDownloadForAnEarlierPhoto() = runTest {
+        val first = media(MediaKind.PHOTO)
+        val second = first.copy(key = first.key.copy(messageId = MessageId(21)))
+        messages.media.value = listOf(first, second)
+        mediaRepository.item = first
+        mediaRepository.downloadPath = "first.jpg"
+        val gallery = playerViewModel(gallery = true)
+        runCurrent()
+        assertEquals(1, gallery.photoPosition.value?.number)
+        assertEquals("first.jpg", gallery.state.value.photoPath)
+
+        mediaRepository.downloadState.value = DownloadState.DOWNLOADING
+        gallery.onAction(PlayerAction.BrowsePhoto(forward = true))
+        runCurrent()
+        assertEquals(2, gallery.photoPosition.value?.number)
+        assertTrue(gallery.state.value.loading)
+        assertNull(gallery.state.value.photoPath)
+
+        mediaRepository.downloadState.value = DownloadState.DOWNLOADED
+        gallery.onAction(PlayerAction.BrowsePhoto(forward = false))
+        runCurrent()
+        assertEquals(1, gallery.photoPosition.value?.number)
+        assertEquals("first.jpg", gallery.state.value.photoPath)
+        assertEquals(0, engines.created)
+    }
+
+    private fun playerViewModel(gallery: Boolean = false): PlayerViewModel = PlayerViewModel(
         SavedStateHandle(
             mapOf(
                 PlayerRoute.CHAT_ID_ARG to 10L,
-                PlayerRoute.MESSAGE_ID_ARG to 20L
+                PlayerRoute.MESSAGE_ID_ARG to 20L,
+                PlayerRoute.GALLERY_ARG to gallery
             )
         ),
         mediaRepository,
@@ -449,7 +482,8 @@ class PlayerViewModelTest {
         accounts,
         settings,
         favorites,
-        engines
+        engines,
+        messages
     ).also { viewModel = it }
 
     private var viewModel: PlayerViewModel? = null
@@ -485,6 +519,18 @@ class PlayerViewModelTest {
     )
 }
 
+private class GalleryMessages : MessageRepository {
+    val media = MutableStateFlow<List<MediaItem>>(emptyList())
+
+    override fun observeMessages(chatId: ChatId): Flow<List<MessageSummary>> = flowOf(emptyList())
+    override fun observeMedia(chatId: ChatId): Flow<List<MediaItem>> = media
+    override suspend fun refresh(chatId: ChatId): Outcome<Unit> = error("Unused")
+    override suspend fun loadOlder(chatId: ChatId): Outcome<Boolean> = error("Unused")
+    override suspend fun markRead(chatId: ChatId, messageIds: List<MessageId>): Outcome<Unit> = error("Unused")
+    override suspend fun search(chatId: ChatId, query: String, mediaOnly: Boolean): Outcome<List<MessageSummary>> =
+        error("Unused")
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule(
     private val dispatcher: TestDispatcher = StandardTestDispatcher()
@@ -509,15 +555,16 @@ private class FakeMediaRepository : MediaRepository {
     )
     var resolveFailure: Outcome.Failure? = null
 
-    var downloadState: DownloadState = DownloadState.DOWNLOADED
+    val downloadState = MutableStateFlow(DownloadState.DOWNLOADED)
     var downloadPath: String? = null
     var downloadStarted = false
 
-    override fun observeDownload(key: MediaKey): Flow<FileDownload> = flowOf(
-        FileDownload(key, downloadState, 0, null, downloadPath)
-    )
+    override fun observeDownload(key: MediaKey): Flow<FileDownload> = downloadState.map {
+        FileDownload(key, it, 0, null, downloadPath)
+    }
 
-    override suspend fun resolve(key: MediaKey): Outcome<MediaItem> = resolveFailure ?: Outcome.Success(item)
+    override suspend fun resolve(key: MediaKey): Outcome<MediaItem> =
+        resolveFailure ?: Outcome.Success(item.copy(key = key))
     override suspend fun startDownload(key: MediaKey): Outcome<Unit> {
         downloadStarted = true
         return Outcome.Success(Unit)
@@ -562,7 +609,7 @@ private class FakeSettingsRepository : SettingsRepository {
 
     override val settings: Flow<AppSettings> = settingsFlow
     override suspend fun setLanguage(language: AppLanguage) = Unit
-    override suspend fun setTheme(theme: ThemeMode) = Unit
+    override suspend fun updateAppearance(change: AppearanceChange): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun setCacheLimitMiB(limitMiB: Int) = Unit
     override suspend fun setSelectedAccount(id: AccountId?) = Unit
     override suspend fun setResumePlayback(enabled: Boolean) = Unit

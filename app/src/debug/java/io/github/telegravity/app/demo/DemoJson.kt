@@ -21,18 +21,24 @@ internal fun photoContent(caption: String, fileId: Int, size: Long): JsonObject 
             put(
                 "sizes",
                 buildJsonArray {
-                    add(
-                        buildJsonObject {
-                            put("@type", "photoSize")
-                            put("width", 1280)
-                            put("height", 720)
-                            put("photo", fileObject(fileId, size))
-                        }
-                    )
+                    val previewId = if (fileId == DemoContent.PHOTO_ALT_FILE_ID) {
+                        DemoContent.PHOTO_ALT_PREVIEW_FILE_ID
+                    } else {
+                        DemoContent.PHOTO_PREVIEW_FILE_ID
+                    }
+                    add(photoSize(480, 270, previewId, 32_000L))
+                    add(photoSize(1280, 720, fileId, size))
                 }
             )
         }
     )
+}
+
+private fun photoSize(width: Int, height: Int, fileId: Int, size: Long): JsonObject = buildJsonObject {
+    put("@type", "photoSize")
+    put("width", width)
+    put("height", height)
+    put("photo", fileObject(fileId, size))
 }
 
 internal fun videoContent(caption: String, fileId: Int, size: Long): JsonObject = buildJsonObject {
@@ -48,6 +54,16 @@ internal fun videoContent(caption: String, fileId: Int, size: Long): JsonObject 
             put("file_name", "sample.mp4")
             put("mime_type", "video/mp4")
             put("video", fileObject(fileId, size))
+            put(
+                "thumbnail",
+                buildJsonObject {
+                    put("@type", "thumbnail")
+                    put("format", buildJsonObject { put("@type", "thumbnailFormatJpeg") })
+                    put("width", 320)
+                    put("height", 180)
+                    put("file", fileObject(DemoContent.VIDEO_PREVIEW_FILE_ID, 32_000L))
+                }
+            )
         }
     )
 }

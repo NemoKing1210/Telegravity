@@ -2,9 +2,11 @@ package io.github.telegravity.core.data.chat
 
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.model.ChatId
+import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.telegram.json.TdJson
 import io.github.telegravity.core.telegram.json.TdJson.array
+import io.github.telegravity.core.telegram.json.TdJson.boolean
 import io.github.telegravity.core.telegram.json.TdJson.long
 import io.github.telegravity.core.telegram.json.TdJson.obj
 import io.github.telegravity.core.telegram.json.TdJson.objects
@@ -17,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,6 +43,7 @@ class MessageStore @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val raw = MutableStateFlow<Map<ChatId, Map<Long, JsonObject>>>(emptyMap())
+    private val protectedChats = MutableStateFlow<Set<ChatId>>(emptySet())
 
     init {
         scope.launch { session.updates.collect(::handleUpdate) }
@@ -47,11 +52,26 @@ class MessageStore @Inject constructor(
     /** Drops every cached page; the ids belong to the account that is being stopped. */
     fun reset() {
         raw.value = emptyMap()
+        protectedChats.value = emptySet()
     }
 
     fun observe(chatId: ChatId): Flow<List<JsonObject>> = raw.map { chats ->
         chats[chatId].orEmpty().values.sortedByDescending { it.long("id") ?: 0L }
     }
+
+    fun observeMessage(chatId: ChatId, messageId: MessageId): Flow<JsonObject?> =
+        raw.map { it[chatId]?.get(messageId.value) }.distinctUntilChanged()
+
+    fun observePreviewAllowed(chatId: ChatId): Flow<Boolean> =
+        protectedChats.map { chatId !in it }.distinctUntilChanged()
+
+    fun observeSavableFavorites(keys: Set<MediaKey>): Flow<Set<MediaKey>> =
+        combine(raw, protectedChats) { chats, protected ->
+            keys.filterTo(mutableSetOf()) { key ->
+                val message = chats[key.chatId]?.get(key.messageId.value)
+                key.chatId !in protected && message != null && message.boolean("can_be_saved") != false
+            }
+        }.distinctUntilChanged()
 
     suspend fun refresh(chatId: ChatId): Outcome<Unit> = fetch(chatId, fromMessageId = 0L)
 
@@ -98,7 +118,7 @@ class MessageStore @Inject constructor(
     }
 
     /** Returns the cached message or asks TDLib for it, for media that is outside the page. */
-    suspend fun findMessage(chatId: ChatId, messageId: MessageId): JsonObject? {
+    suspend fun findMessage(chatId: ChatId, messageId: MessageId, cacheResult: Boolean = true): JsonObject? {
         raw.value[chatId]?.get(messageId.value)?.let { return it }
         val message = when (
             val result = session.request(
@@ -111,7 +131,7 @@ class MessageStore @Inject constructor(
             is Outcome.Failure -> return null
             is Outcome.Success -> result.value
         }
-        store(chatId, listOf(message))
+        if (cacheResult) store(chatId, listOf(message))
         return message
     }
 
@@ -174,9 +194,17 @@ class MessageStore @Inject constructor(
     private fun handleUpdate(update: JsonObject) {
         when (update.type()) {
             "updateNewMessage" -> append(update.obj("message"))
+            "updateNewChat" -> update.obj("chat")?.let { updateProtection(it.long("id"), it) }
             "updateMessageContent" -> updateContent(update)
             "updateDeleteMessages" -> deleteMessages(update)
+            "updateChatHasProtectedContent" -> updateProtection(update.long("chat_id"), update)
         }
+    }
+
+    private fun updateProtection(id: Long?, source: JsonObject) {
+        val chatId = ChatId(id ?: return)
+        val protected = source.boolean("has_protected_content") ?: return
+        protectedChats.update { if (protected) it + chatId else it - chatId }
     }
 
     private fun append(message: JsonObject?) {

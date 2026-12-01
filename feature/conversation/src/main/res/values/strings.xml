@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="conversation_tab_photos">Photos</string>
+    <string name="conversation_photos_empty">No photos in the loaded messages.</string>
     <string name="conversation_back">Back</string>
     <string name="conversation_fallback_title">Conversation</string>
     <string name="conversation_refresh">Refresh</string>

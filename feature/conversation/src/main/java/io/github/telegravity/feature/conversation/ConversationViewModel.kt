@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ConversationTab { MESSAGES, MEDIA }
+enum class ConversationTab { MESSAGES, MEDIA, PHOTOS }
 
 data class ConversationUiState(
     val chatId: ChatId,

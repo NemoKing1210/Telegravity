@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_gallery_position">%1$d of %2$d</string>
+    <string name="player_gallery_previous">Previous photo</string>
+    <string name="player_gallery_next">Next photo</string>
     <string name="player_seek_timeline">Seek bar</string>
     <string name="player_back">Back</string>
     <string name="player_fallback_title">Playback</string>

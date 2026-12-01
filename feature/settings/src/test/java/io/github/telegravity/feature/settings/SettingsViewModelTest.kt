@@ -6,18 +6,23 @@ import io.github.telegravity.core.domain.CacheRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.ProxyRepository
 import io.github.telegravity.core.domain.SettingsRepository
+import io.github.telegravity.core.model.AccentColor
 import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.AccountInfo
+import io.github.telegravity.core.model.AppAppearance
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AppLanguage
 import io.github.telegravity.core.model.AppSettings
+import io.github.telegravity.core.model.AppearanceChange
 import io.github.telegravity.core.model.AuthState
 import io.github.telegravity.core.model.ConnectionState
+import io.github.telegravity.core.model.InterfaceScale
 import io.github.telegravity.core.model.ProxyConfig
 import io.github.telegravity.core.model.ProxyDraft
 import io.github.telegravity.core.model.ProxyMode
 import io.github.telegravity.core.model.ProxyValidation
 import io.github.telegravity.core.model.ThemeMode
+import io.github.telegravity.core.model.withChange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +56,50 @@ class SettingsViewModelTest {
     private val proxies = FakeProxyRepository()
     private val cache = FakeCacheRepository()
     private val settings = FakeSettingsRepository()
+
+    @Test
+    fun appearanceChangesAndResetPreserveOtherPreferences() = runTest {
+        settings.persisted = AppSettings(language = AppLanguage.RUSSIAN, resumePlayback = false)
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.changeAppearance(AppearanceChange.SelectTheme(ThemeMode.BLACK))
+        viewModel.changeAppearance(AppearanceChange.SelectAccent(AccentColor.MINT))
+        viewModel.changeAppearance(AppearanceChange.SelectScale(InterfaceScale.LARGE))
+        viewModel.changeAppearance(AppearanceChange.SetFocusAnimation(false))
+        advanceUntilIdle()
+
+        assertEquals(
+            AppAppearance(
+                theme = ThemeMode.BLACK,
+                accent = AccentColor.MINT,
+                scale = InterfaceScale.LARGE,
+                focusAnimation = false
+            ),
+            viewModel.state.value.appearance
+        )
+
+        viewModel.changeAppearance(AppearanceChange.Reset)
+        advanceUntilIdle()
+
+        assertEquals(AppAppearance(), viewModel.state.value.appearance)
+        assertEquals(AppLanguage.RUSSIAN, settings.persisted.language)
+        assertFalse(settings.persisted.resumePlayback)
+    }
+
+    @Test
+    fun failedAppearanceWriteKeepsThePersistedChoiceAndReportsAnError() = runTest {
+        val error = AppError.Unknown(message = "Storage unavailable")
+        settings.appearanceWriteError = error
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.changeAppearance(AppearanceChange.SelectTheme(ThemeMode.BLACK))
+        advanceUntilIdle()
+
+        assertEquals(ThemeMode.DARK, viewModel.state.value.appearance.theme)
+        assertEquals(error, viewModel.state.value.error)
+    }
 
     @Test
     fun logoutRequiresExplicitConfirmation() = runTest {
@@ -525,6 +574,7 @@ private class FakeCacheRepository : CacheRepository {
 
 private class FakeSettingsRepository : SettingsRepository {
     private val state = MutableStateFlow(AppSettings())
+    var appearanceWriteError: AppError? = null
     var persisted: AppSettings
         get() = state.value
         set(value) {
@@ -537,7 +587,12 @@ private class FakeSettingsRepository : SettingsRepository {
         state.value = state.value.copy(language = language)
     }
 
-    override suspend fun setTheme(theme: ThemeMode) = Unit
+    override suspend fun updateAppearance(change: AppearanceChange): Outcome<Unit> {
+        appearanceWriteError?.let { return Outcome.Failure(it) }
+        persisted = persisted.copy(appearance = persisted.appearance.withChange(change))
+        return Outcome.Success(Unit)
+    }
+
     override suspend fun setCacheLimitMiB(limitMiB: Int) {
         state.value = state.value.copy(cacheLimitMiB = limitMiB)
     }

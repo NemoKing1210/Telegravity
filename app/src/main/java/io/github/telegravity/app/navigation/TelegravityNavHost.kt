@@ -1,13 +1,20 @@
 package io.github.telegravity.app.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import io.github.telegravity.app.AppVersion
+import io.github.telegravity.core.model.ChatId
+import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.navigation.ConversationRoute
 import io.github.telegravity.core.navigation.PlayerRoute
 import io.github.telegravity.feature.chats.ChatsScreen
@@ -24,6 +31,13 @@ import io.github.telegravity.feature.settings.SettingsScreen
  */
 @Composable
 fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit, modifier: Modifier = Modifier) {
+    val artworkViewModel: MediaArtworkViewModel = hiltViewModel()
+    val account by artworkViewModel.account.collectAsStateWithLifecycle(initialValue = null)
+    val artwork: @Composable (Long, Long) -> Unit = { chatId, messageId ->
+        account?.let {
+            MediaArtwork(MediaKey(it.id, ChatId(chatId), MessageId(messageId)), artworkViewModel)
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = TelegravityDestination.Home.route,
@@ -34,7 +48,8 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
                 onOpenMedia = { chatId, messageId ->
                     navController.navigate(PlayerRoute.route(chatId, messageId))
                 },
-                onBrowseChats = { navController.navigateToTopLevel(TelegravityDestination.Chats) }
+                onBrowseChats = { navController.navigateToTopLevel(TelegravityDestination.Chats) },
+                artwork = artwork
             )
         }
         composable(TelegravityDestination.Chats.route) {
@@ -48,7 +63,8 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
                     navController.navigate(PlayerRoute.route(chatId, messageId))
                 },
                 onBrowseChats = { navController.navigateToTopLevel(TelegravityDestination.Chats) },
-                onOpenHome = { navController.navigateToTopLevel(TelegravityDestination.Home) }
+                onOpenHome = { navController.navigateToTopLevel(TelegravityDestination.Home) },
+                artwork = artwork
             )
         }
         composable(TelegravityDestination.Search.route) {
@@ -72,18 +88,28 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
                 onBack = { navController.popBackStack() },
                 onOpenMedia = { key ->
                     navController.navigate(PlayerRoute.route(key.chatId.value, key.messageId.value))
-                }
+                },
+                onOpenGallery = { key ->
+                    navController.navigate(PlayerRoute.gallery(key.chatId.value, key.messageId.value))
+                },
+                artwork = artwork
             )
         }
-        composable(
-            route = PlayerRoute.PATTERN,
-            arguments = listOf(
-                navArgument(PlayerRoute.CHAT_ID_ARG) { type = NavType.LongType },
-                navArgument(PlayerRoute.MESSAGE_ID_ARG) { type = NavType.LongType }
-            )
-        ) {
-            PlayerScreen(onBack = { navController.popBackStack() })
-        }
+        mediaViewer(PlayerRoute.PATTERN, gallery = false, navController)
+        mediaViewer(PlayerRoute.GALLERY_PATTERN, gallery = true, navController)
+    }
+}
+
+private fun NavGraphBuilder.mediaViewer(route: String, gallery: Boolean, navController: NavHostController) {
+    composable(
+        route = route,
+        arguments = listOf(
+            navArgument(PlayerRoute.CHAT_ID_ARG) { type = NavType.LongType },
+            navArgument(PlayerRoute.MESSAGE_ID_ARG) { type = NavType.LongType },
+            navArgument(PlayerRoute.GALLERY_ARG) { defaultValue = gallery }
+        )
+    ) {
+        PlayerScreen(onBack = { navController.popBackStack() })
     }
 }
 

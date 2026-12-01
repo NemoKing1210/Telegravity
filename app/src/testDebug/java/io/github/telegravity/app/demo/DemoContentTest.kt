@@ -53,7 +53,7 @@ class DemoContentTest {
         assertEquals(1, found.size)
 
         val media = content.search(1004, query = "", mediaOnly = true, limit = 50).messages()
-        assertEquals(4, media.size)
+        assertEquals(5, media.size)
         assertTrue(media.none { it.content().type() == "messageText" })
     }
 

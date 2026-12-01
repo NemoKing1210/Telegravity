@@ -33,7 +33,8 @@ data class MediaItem(
      * False for protected content (`message.can_be_saved`): the player must not hand the file
      * to another app, and the screen must stay out of captures where the platform allows it.
      */
-    val canBeSaved: Boolean = true
+    val canBeSaved: Boolean = true,
+    val previewFileId: Int? = null
 )
 
 data class FileDownload(

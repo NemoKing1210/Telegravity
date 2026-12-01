@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,7 @@ fun SettingsContent(
     var detailFocused by remember { mutableStateOf(false) }
     val categoryFocus = remember { FocusRequester() }
     val detailFirstFocus = remember { FocusRequester() }
+    val appearanceFocus = rememberSaveable { mutableStateOf(APPEARANCE_FIRST_OPTION) }
 
     LaunchedEffect(active, detailOpen, metrics.settingsSplit) {
         withFrameNanos { }
@@ -125,9 +127,13 @@ fun SettingsContent(
         appVersion = appVersion,
         categoryFocus = categoryFocus,
         detailFirstFocus = detailFirstFocus,
+        appearanceFocus = appearanceFocus,
         onEnter = enter,
         onLeaveDetail = leaveDetail,
-        onDetailFocusChanged = { detailFocused = it },
+        onDetailFocusChanged = { focused ->
+            detailFocused = focused
+            if (focused && active == SettingsCategory.APPEARANCE) detailOpen = true
+        },
         modifier = modifier
             .padding(
                 horizontal = metrics.contentHorizontalPadding,
@@ -154,6 +160,7 @@ private fun SettingsLayout(
     appVersion: String,
     categoryFocus: FocusRequester,
     detailFirstFocus: FocusRequester,
+    appearanceFocus: MutableState<String>,
     onEnter: (SettingsCategory) -> Unit,
     onLeaveDetail: () -> Unit,
     onDetailFocusChanged: (Boolean) -> Unit,
@@ -179,6 +186,7 @@ private fun SettingsLayout(
                     viewModel = viewModel,
                     appVersion = appVersion,
                     firstFocus = detailFirstFocus,
+                    appearanceFocus = appearanceFocus,
                     onBack = null,
                     modifier = Modifier
                         .weight(0.66f)
@@ -193,6 +201,7 @@ private fun SettingsLayout(
                 viewModel = viewModel,
                 appVersion = appVersion,
                 firstFocus = detailFirstFocus,
+                appearanceFocus = appearanceFocus,
                 onBack = onLeaveDetail,
                 modifier = Modifier.fillMaxSize()
             )
@@ -256,6 +265,7 @@ private fun DetailPane(
     viewModel: SettingsViewModel,
     appVersion: String,
     firstFocus: FocusRequester,
+    appearanceFocus: MutableState<String>,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -283,6 +293,13 @@ private fun DetailPane(
                 )
                 LogoutSection(state, viewModel)
             }
+            SettingsCategory.APPEARANCE -> AppearanceSection(
+                appearance = state.appearance,
+                firstFocus = firstFocus,
+                focusedOption = appearanceFocus.value,
+                onOptionFocused = { appearanceFocus.value = it },
+                onChange = viewModel::changeAppearance
+            )
             SettingsCategory.LANGUAGE -> LanguageSection(state.language, viewModel, firstFocus)
             SettingsCategory.CONNECTION -> ProxySection(
                 proxy = state.proxy,

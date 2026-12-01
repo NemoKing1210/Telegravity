@@ -18,26 +18,33 @@ class GravityTokensTest {
 
     @Test
     fun accentIsDistinctFromBackgroundAndSurface() {
-        assertNotEquals(GravityColors.Accent, GravityColors.Background)
-        assertNotEquals(GravityColors.Accent, GravityColors.Surface)
-        assertNotEquals(GravityColors.FocusRing, GravityColors.Accent)
+        GravityAccent.entries.forEach { accent ->
+            assertNotEquals(accent.color, accent.focus)
+        }
     }
 
     @Test
     fun ordinaryTextMeetsTheContrastFloorOnEverySurface() {
-        listOf(GravityColors.Background, GravityColors.Surface, GravityColors.SurfaceElevated).forEach { surface ->
-            assertAtLeast("TextPrimary on $surface", 4.5, GravityColors.TextPrimary, surface)
-            assertAtLeast("TextSecondary on $surface", 4.5, GravityColors.TextSecondary, surface)
+        GravityThemeStyle.entries.forEach { style ->
+            listOf(style.background, style.surface, style.elevated, style.pressed, style.selected).forEach { surface ->
+                assertAtLeast("TextPrimary on $surface", 4.5, GravityColors.TextPrimary, surface)
+                assertAtLeast("TextSecondary on $surface", 4.5, GravityColors.TextSecondary, surface)
+            }
         }
     }
 
     @Test
     fun controlsAndFocusIndicatorsMeetTheNonTextFloor() {
-        assertAtLeast("Accent on background", 3.0, GravityColors.Accent, GravityColors.Background)
-        assertAtLeast("Accent on surface", 3.0, GravityColors.Accent, GravityColors.Surface)
-        assertAtLeast("Error on background", 4.5, GravityColors.Error, GravityColors.Background)
-        listOf(GravityColors.Surface, GravityColors.SurfaceElevated, GravityColors.SelectedSurface).forEach {
-            assertAtLeast("FocusRing on $it", 3.0, GravityColors.FocusRing, it)
+        GravityThemeStyle.entries.forEach { style ->
+            assertAtLeast("Error on ${style.name}", 4.5, GravityColors.Error, style.background)
+            GravityAccent.entries.forEach { accent ->
+                assertAtLeast("Text on ${accent.name} container", 4.5, GravityColors.TextPrimary, accent.muted)
+                val surfaces = listOf(style.background, style.surface, style.elevated, style.pressed, style.selected)
+                surfaces.forEach { surface ->
+                    assertAtLeast("${accent.name} text on $surface", 4.5, accent.color, surface)
+                    assertAtLeast("${accent.name} focus on $surface", 3.0, accent.focus, surface)
+                }
+            }
         }
     }
 
@@ -80,6 +87,20 @@ class GravityTokensTest {
 
         assertEquals(GravityWindowSize.WIDE, metrics.windowSize)
         assertEquals(4, metrics.mediaColumns)
+    }
+
+    @Test
+    fun increasingInterfaceScaleRecalculatesBreakpointsWithinTheSameScreen() {
+        val metrics = GravityLayout.metrics(
+            screenWidthDp = 960,
+            fontScale = 1f,
+            railVisible = true,
+            interfaceScale = 1.2f
+        )
+
+        assertEquals(624, metrics.contentWidthDp)
+        assertEquals(2, metrics.mediaColumns)
+        assertEquals(false, metrics.settingsSplit)
     }
 
     @Test

@@ -14,5 +14,7 @@ class RoutesTest {
     fun playerRouteCarriesChatAndMessage() {
         assertEquals("player/42/7", PlayerRoute.route(42, 7))
         assertEquals("player/{chatId}/{messageId}", PlayerRoute.PATTERN)
+        assertEquals("gallery/42/7", PlayerRoute.gallery(42, 7))
+        assertEquals("gallery/{chatId}/{messageId}", PlayerRoute.GALLERY_PATTERN)
     }
 }

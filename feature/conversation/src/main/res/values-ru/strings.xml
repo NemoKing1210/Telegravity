@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="conversation_tab_photos">Фото</string>
+    <string name="conversation_photos_empty">В загруженных сообщениях нет фотографий.</string>
     <string name="conversation_back">Назад</string>
     <string name="conversation_fallback_title">Диалог</string>
     <string name="conversation_refresh">Обновить</string>
