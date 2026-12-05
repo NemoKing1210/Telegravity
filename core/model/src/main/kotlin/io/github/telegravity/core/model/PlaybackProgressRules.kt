@@ -7,6 +7,9 @@ package io.github.telegravity.core.model
 object PlaybackProgressRules {
     const val COMPLETED_FRACTION = 0.95f
 
+    fun isCompleted(progress: PlaybackProgress): Boolean =
+        progress.completed || isCompleted(progress.positionMs, progress.durationMs)
+
     fun isCompleted(positionMs: Long, durationMs: Long): Boolean {
         if (durationMs <= 0L) {
             return false
@@ -18,6 +21,6 @@ object PlaybackProgressRules {
         if (progress == null || progress.positionMs <= 0L) {
             return 0L
         }
-        return if (isCompleted(progress.positionMs, progress.durationMs)) 0L else progress.positionMs
+        return if (isCompleted(progress)) 0L else progress.positionMs
     }
 }

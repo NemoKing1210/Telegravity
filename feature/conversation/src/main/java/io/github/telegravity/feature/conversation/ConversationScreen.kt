@@ -7,15 +7,14 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,15 +55,22 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
-import io.github.telegravity.core.designsystem.component.GravityChip
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
+import io.github.telegravity.core.designsystem.component.GravityHeaderAction
+import io.github.telegravity.core.designsystem.component.GravityHeaderSurface
+import io.github.telegravity.core.designsystem.component.GravityPageBody
+import io.github.telegravity.core.designsystem.component.GravityPaginationAction
 import io.github.telegravity.core.designsystem.component.GravityStatePane
 import io.github.telegravity.core.designsystem.component.GravityStatusTone
+import io.github.telegravity.core.designsystem.component.GravityTab
+import io.github.telegravity.core.designsystem.component.GravityTabStrip
+import io.github.telegravity.core.designsystem.component.gravityItemMotion
 import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
+import io.github.telegravity.core.designsystem.theme.isGravityMotionEnabled
 import io.github.telegravity.core.model.ChatKind
 import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
@@ -126,14 +135,7 @@ fun ConversationContent(
     // Hoisted above the tab content so closing details can restore the row the user left; the
     // timeline and the media grid are disposed while details are open.
     val tabMemory = rememberTabFocus(state.tab)
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = metrics.contentHorizontalPadding,
-                vertical = metrics.contentVerticalPadding
-            )
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         Header(
             state = state,
             searchLauncher = searchLauncher,
@@ -141,35 +143,37 @@ fun ConversationContent(
             onOpenSearch = { onAction(ConversationAction.OpenSearch) },
             onCloseSearch = closeSearch
         )
-        Spacer(Modifier.height(GravitySpacing.lg))
-        val selected = state.selectedMessage
-        when {
-            selected != null -> MessageDetails(
-                message = selected,
-                onClose = { onAction(ConversationAction.CloseDetails) },
-                onOpenMedia = onOpenMedia
-            )
-            state.searchActive -> SearchPanel(state, onAction, searchMemory)
-            state.loading && state.messages.isEmpty() -> GravityStatePane(
-                title = stringResource(R.string.conversation_loading),
-                modifier = Modifier.testTag("conversation_loading")
-            )
-            state.error != null && state.messages.isEmpty() -> GravityStatePane(
-                title = stringResource(R.string.conversation_error),
-                modifier = Modifier.testTag("conversation_error"),
-                tone = GravityStatusTone.ERROR,
-                actionLabel = stringResource(R.string.conversation_retry),
-                onAction = { onAction(ConversationAction.Refresh) },
-                actionModifier = Modifier.testTag("conversation_retry")
-            )
-            else -> ConversationPanels(
-                state,
-                onAction,
-                if (state.tab == ConversationTab.PHOTOS) onOpenGallery else onOpenMedia,
-                tabMemory,
-                !returningFromSearch,
-                artwork
-            )
+        GravityPageBody(metrics) {
+            Spacer(Modifier.height(GravitySpacing.md))
+            val selected = state.selectedMessage
+            when {
+                selected != null -> MessageDetails(
+                    message = selected,
+                    onClose = { onAction(ConversationAction.CloseDetails) },
+                    onOpenMedia = onOpenMedia
+                )
+                state.searchActive -> SearchPanel(state, onAction, searchMemory)
+                state.loading && state.messages.isEmpty() -> GravityStatePane(
+                    title = stringResource(R.string.conversation_loading),
+                    modifier = Modifier.testTag("conversation_loading")
+                )
+                state.error != null && state.messages.isEmpty() -> GravityStatePane(
+                    title = stringResource(R.string.conversation_error),
+                    modifier = Modifier.testTag("conversation_error"),
+                    tone = GravityStatusTone.ERROR,
+                    actionLabel = stringResource(R.string.conversation_retry),
+                    onAction = { onAction(ConversationAction.Refresh) },
+                    actionModifier = Modifier.testTag("conversation_retry")
+                )
+                else -> ConversationPanels(
+                    state,
+                    onAction,
+                    if (state.tab == ConversationTab.PHOTOS) onOpenGallery else onOpenMedia,
+                    tabMemory,
+                    !returningFromSearch,
+                    artwork
+                )
+            }
         }
     }
 }
@@ -197,9 +201,21 @@ private fun ConversationPanels(
 ) {
     val tabFocus = remember { FocusRequester() }
     TabRow(state.tab, onAction, tabFocus, requestFocus = focusMemory.key == null && restoreFocus)
-    Spacer(Modifier.height(GravitySpacing.md))
+    Spacer(Modifier.height(GravitySpacing.sm))
     if (state.tab == ConversationTab.MESSAGES) {
-        MessageTimeline(state, onAction, focusMemory, restoreFocus)
+        MessageTimeline(state, onAction, focusMemory, restoreFocus, tabFocus)
+    } else if (state.tab == ConversationTab.MEDIA) {
+        val filterFocus = remember { FocusRequester() }
+        MediaFilters(state.mediaFilter, filterFocus) { filter ->
+            if (filter != state.mediaFilter) {
+                focusMemory.clear()
+                onAction(ConversationAction.SelectMediaFilter(filter))
+            }
+        }
+        Spacer(Modifier.height(GravitySpacing.sm))
+        key(state.tab, state.mediaFilter) {
+            MediaGrid(state, onOpenMedia, focusMemory, filterFocus, restoreFocus, onAction, artwork)
+        }
     } else {
         key(state.tab) {
             MediaGrid(state, onOpenMedia, focusMemory, tabFocus, restoreFocus, onAction, artwork)
@@ -215,69 +231,46 @@ private fun Header(
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GravityCard(
-            onClick = onBack,
-            modifier = Modifier.testTag("conversation_back")
+    GravityHeaderSurface {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(DsR.drawable.gravity_ic_back),
-                    contentDescription = null,
-                    tint = GravityColors.TextPrimary,
-                    modifier = Modifier.width(GravityDimens.iconSize)
-                )
-                Spacer(Modifier.width(GravitySpacing.sm))
-                Text(
-                    text = stringResource(R.string.conversation_back),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
-            }
-        }
-        Spacer(Modifier.width(GravitySpacing.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = state.title ?: stringResource(R.string.conversation_fallback_title),
-                modifier = Modifier.testTag("conversation_title"),
-                style = MaterialTheme.typography.headlineLarge,
-                color = GravityColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            GravityHeaderAction(
+                label = stringResource(R.string.conversation_back),
+                iconRes = DsR.drawable.gravity_ic_back,
+                onClick = onBack,
+                modifier = Modifier.testTag("conversation_back")
             )
-            state.chat?.let { chat ->
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(chat.kind.labelRes()),
-                    modifier = Modifier.testTag("conversation_type"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GravityColors.TextSecondary
+                    text = state.title ?: stringResource(R.string.conversation_fallback_title),
+                    modifier = Modifier.testTag("conversation_title").semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = GravityColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                state.chat?.let { chat ->
+                    Text(
+                        text = stringResource(chat.kind.labelRes()),
+                        modifier = Modifier.testTag("conversation_type"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GravityColors.TextSecondary
+                    )
+                }
             }
-        }
-        GravityCard(
-            onClick = if (state.searchActive) onCloseSearch else onOpenSearch,
-            modifier = Modifier.focusRequester(searchLauncher).testTag("conversation_search_toggle")
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(DsR.drawable.gravity_ic_search),
-                    contentDescription = null,
-                    tint = if (state.searchActive) GravityColors.Accent else GravityColors.TextPrimary,
-                    modifier = Modifier.width(GravityDimens.iconSize)
-                )
-                Spacer(Modifier.width(GravitySpacing.sm))
-                Text(
-                    text = stringResource(
-                        if (state.searchActive) {
-                            R.string.conversation_search_close
-                        } else {
-                            R.string.conversation_search
-                        }
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (state.searchActive) GravityColors.Accent else GravityColors.TextPrimary
-                )
-            }
+            GravityHeaderAction(
+                label = stringResource(
+                    if (state.searchActive) R.string.conversation_search_close else R.string.conversation_search
+                ),
+                iconRes = DsR.drawable.gravity_ic_search,
+                onClick = if (state.searchActive) onCloseSearch else onOpenSearch,
+                modifier = Modifier.widthIn(max = 176.dp).focusRequester(searchLauncher)
+                    .testTag("conversation_search_toggle"),
+                selected = state.searchActive
+            )
         }
     }
 }
@@ -292,18 +285,20 @@ private fun TabRow(
     LaunchedEffect(selected) {
         if (requestFocus) selectedFocus.requestFocus()
     }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
-    ) {
+    GravityTabStrip {
         ConversationTab.entries.forEach { tab ->
             val label = when (tab) {
                 ConversationTab.MESSAGES -> R.string.conversation_tab_messages
                 ConversationTab.MEDIA -> R.string.conversation_tab_media
                 ConversationTab.PHOTOS -> R.string.conversation_tab_photos
             }
-            GravityChip(
+            GravityTab(
                 label = stringResource(label),
+                iconRes = when (tab) {
+                    ConversationTab.MESSAGES -> DsR.drawable.gravity_ic_chats
+                    ConversationTab.MEDIA -> DsR.drawable.gravity_ic_library
+                    ConversationTab.PHOTOS -> DsR.drawable.gravity_ic_photo
+                },
                 selected = tab == selected,
                 onClick = { onAction(ConversationAction.SelectTab(tab)) },
                 modifier = Modifier
@@ -323,27 +318,32 @@ private fun MessageTimeline(
     state: ConversationUiState,
     onAction: (ConversationAction) -> Unit,
     focusMemory: GravityFocusMemory,
-    restoreFocus: Boolean
+    restoreFocus: Boolean,
+    tabFocus: FocusRequester
 ) {
-    if (state.messages.isEmpty()) {
+    val motion = isGravityMotionEnabled()
+    val listState = rememberLazyListState()
+    val ids = state.messages.map { it.id.value.toString() }
+    var restored by remember { mutableStateOf(false) }
+    LaunchedEffect(ids) {
+        val lostFocus = focusMemory.lostFocusedItem(ids)
+        when {
+            lostFocus && ids.isEmpty() -> {
+                focusMemory.clear()
+                tabFocus.requestFocus()
+            }
+            ids.isNotEmpty() && (lostFocus || !restored) -> {
+                restored = true
+                if ((lostFocus || restoreFocus) && focusMemory.key != null) focusMemory.restore(listState, ids)
+            }
+        }
+    }
+    if (ids.isEmpty()) {
         GravityStatePane(
             title = stringResource(R.string.conversation_empty),
             modifier = Modifier.testTag("conversation_empty")
         )
         return
-    }
-    val listState = rememberLazyListState()
-    val ids = state.messages.map { it.id.value.toString() }
-    var restored by remember { mutableStateOf(false) }
-    // Entry focus belongs to the tab row; the timeline only takes it back when the user returns
-    // to a row they had already focused, for example after closing the details view.
-    LaunchedEffect(ids) {
-        if (!restored && ids.isNotEmpty()) {
-            restored = true
-            if (restoreFocus && focusMemory.key != null) {
-                focusMemory.restore(listState, ids)
-            }
-        }
     }
     LazyColumn(
         state = listState,
@@ -351,35 +351,31 @@ private fun MessageTimeline(
             .fillMaxSize()
             .testTag("conversation_timeline"),
         reverseLayout = true,
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
     ) {
         itemsIndexed(items = state.messages, key = { _, message -> message.id.value.toString() }) { index, message ->
             MessageRow(
                 message = message,
                 onSelect = { onAction(ConversationAction.SelectMessage(message.id)) },
-                modifier = Modifier
+                modifier = gravityItemMotion(motion)
                     .then(focusMemory.focused(message.id.value.toString(), index))
                     .testTag("message_details_${message.id.value}")
             )
         }
         if (!state.endReached) {
             item(key = "older") {
-                GravityCard(
+                GravityPaginationAction(
+                    label = stringResource(
+                        if (state.loadingOlder) {
+                            R.string.conversation_loading_older
+                        } else {
+                            R.string.conversation_load_older
+                        }
+                    ),
                     onClick = { onAction(ConversationAction.LoadOlder) },
-                    modifier = Modifier.testTag("conversation_load_older")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.loadingOlder) {
-                                R.string.conversation_loading_older
-                            } else {
-                                R.string.conversation_load_older
-                            }
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = GravityColors.TextPrimary
-                    )
-                }
+                    modifier = gravityItemMotion(motion).fillMaxWidth().testTag("conversation_load_older"),
+                    loading = state.loadingOlder
+                )
             }
         }
     }
@@ -389,7 +385,8 @@ private fun MessageTimeline(
 private fun MessageRow(message: MessageSummary, onSelect: () -> Unit, modifier: Modifier = Modifier) {
     GravityCard(
         onClick = onSelect,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        background = Color.Transparent
     ) {
         Column(modifier = Modifier.testTag("message_${message.id.value}")) {
             Row(verticalAlignment = Alignment.CenterVertically) {

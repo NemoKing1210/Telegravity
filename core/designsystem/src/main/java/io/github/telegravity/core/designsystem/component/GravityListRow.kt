@@ -7,15 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +26,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
 /**
@@ -49,17 +52,16 @@ fun GravityListRow(
         modifier = modifier.fillMaxWidth(),
         selected = selected,
         enabled = enabled,
-        contentPadding = PaddingValues(
-            horizontal = GravitySpacing.md,
-            vertical = GravitySpacing.sm
-        )
+        background = Color.Transparent,
+        contentPadding = PaddingValues(0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = GravityDimens.rowWithSupportingLineHeight),
+                .heightIn(min = GravityDimens.rowWithSupportingLineHeight)
+                .padding(horizontal = 12.dp, vertical = GravitySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             RowAvatar(iconRes = leadingIconRes, label = leadingLabel, description = leadingDescription)
             Column(modifier = Modifier.weight(1f)) {
@@ -89,6 +91,10 @@ fun GravityListRow(
                 )
             }
         }
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp)
+                .height(1.dp).background(GravityColors.Divider)
+        )
     }
 }
 
@@ -99,8 +105,8 @@ private fun RowAvatar(@DrawableRes iconRes: Int?, label: String?, description: S
     }
     Box(
         modifier = Modifier
-            .size(GravityDimens.minFocusableTarget)
-            .background(GravityColors.SurfaceElevated, CircleShape),
+            .size(40.dp)
+            .background(GravityColors.SelectedSurface, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         if (label != null) {
@@ -114,7 +120,7 @@ private fun RowAvatar(@DrawableRes iconRes: Int?, label: String?, description: S
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = description,
-                tint = GravityColors.TextSecondary,
+                tint = GravityColors.Accent,
                 modifier = Modifier.size(GravityDimens.iconSize)
             )
         }
@@ -135,44 +141,62 @@ fun chatInitials(title: String): String {
     }
 }
 
-/** Compact selectable pill used for filters and tabs. Selection is exposed as semantics. */
+/** Selection and focus stay visible independently on a filter. */
 @Composable
 fun GravityChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    @DrawableRes iconRes: Int? = null,
+    outlined: Boolean = true
 ) {
+    val tint = when {
+        !enabled -> GravityColors.TextDisabled
+        selected -> GravityColors.Accent
+        else -> GravityColors.TextSecondary
+    }
     GravityCard(
         onClick = onClick,
         modifier = modifier,
         selected = selected,
         enabled = enabled,
-        contentPadding = PaddingValues(
-            horizontal = GravitySpacing.md,
-            vertical = GravitySpacing.sm
-        )
+        shape = GravityShapes.card,
+        background = if (outlined) GravityColors.Surface.copy(alpha = 0.55f) else Color.Transparent,
+        outline = if (outlined) lerp(GravityColors.Divider, GravityColors.Accent, 0.10f) else Color.Transparent,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = GravitySpacing.xs)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = when {
-                    !enabled -> GravityColors.TextDisabled
-                    selected -> GravityColors.Accent
-                    else -> GravityColors.TextSecondary
-                },
-                maxLines = 1
+        GravityControlLabel(label, iconRes, tint)
+    }
+}
+
+@Composable
+internal fun GravityControlLabel(
+    label: String,
+    @DrawableRes iconRes: Int?,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (iconRes != null) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
             )
-            if (selected) {
-                Spacer(Modifier.width(GravitySpacing.sm))
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .background(GravityColors.Accent, CircleShape)
-                )
-            }
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

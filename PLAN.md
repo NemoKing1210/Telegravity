@@ -201,16 +201,16 @@ If progressive seeking cannot be made reliable, ship an explicitly labeled downl
 
 ### Player experience
 - Full-screen video with play/pause, seek bar, ±10-second jumps, elapsed/remaining time, buffering, error and retry.
-- D-pad controls, auto-hide overlay, Back behavior and focus restoration.
+- D-pad controls, auto-hide overlay, Back behavior and focus restoration. Keep the title above the video and the seek timeline and transport in a compact bottom overlay, with additional choices in a separate panel.
 - Audio/subtitle track selection where supported, playback speed, aspect ratio and resume prompt.
 - MediaSession integration for hardware media buttons; pause on audio focus loss and appropriate lifecycle transitions.
 - Prefer hardware decoding; do not force software decoding or transcode by default. HDR, Dolby Vision, passthrough and AV1 are capability-dependent, not guarantees.
-- Persist progress periodically and on pause/exit; mark completed near the end using a documented threshold. No background playback in MVP.
+- Persist progress periodically and on pause/exit. Record completion when playback ends or reaches 95% of the known duration. Offer a manual watched action on video. Show viewing progress and completion in History and on video cards in the chat's media grid. No background playback in MVP.
 - Respect protected-content restrictions; do not expose export/share or persistent favorites copies for restricted media. Disable playback where required restrictions cannot be enforced.
 
 ## 7. Persistence, caching and security
 
-Room tables: playback_progress (account/chat/message composite key, position, duration, updatedAt), favorites (account/chat/message key, createdAt), optional app-owned library metadata only after profiling. Store schema exports and test migrations. DataStore holds non-secret preferences such as locale, theme, cache limits and selected account identifier. TDLib owns its own chat/message database.
+Room tables: playback_progress (account/chat/message composite key, position, duration, updatedAt, completion), favorites (account/chat/message key, createdAt), optional app-owned library metadata only after profiling. Store schema exports and test migrations. DataStore holds non-secret preferences such as locale, theme, cache limits and selected account identifier. TDLib owns its own chat/message database.
 
 Use app-private storage and Android Keystore-backed encryption for locally persisted sensitive values and TDLib database encryption key management. Verify TDLib encryption scope; do not claim all downloaded media is encrypted. Disable or explicitly exclude sensitive files from Android backup and device transfer. No broad storage permissions. Store only necessary metadata; never send it to external services. Redact logs, crash reports and diagnostics; release logs must not contain raw TDLib payloads, phone numbers, proxy secrets or private message content.
 
@@ -220,7 +220,9 @@ Threat model: stolen device, malicious media, compromised dependencies, leaked c
 
 ## 8. TV-first UX and visual system
 
-Use a dark, cinematic interface with neutral surfaces and a restrained gravity-inspired accent. Create original branding; do not imply official Telegram affiliation. Define design tokens for color, typography, spacing, focus ring, shape and motion. Support system font scaling and accessible contrast. Use TV Material components rather than mobile touch-only widgets.
+Use a dark, cinematic interface with neutral surfaces and a restrained gravity-inspired accent. Create original branding; do not imply official Telegram affiliation. Define design tokens for color, typography, spacing, focus ring, shape and motion. Support system font scaling and accessible contrast. Use TV Material components rather than mobile touch-only widgets. Adapt Material 3 Expressive to TV through tonal containers, role-based shapes, a compact type hierarchy and restrained focus motion. Align media previews and caption space within each collection, and size grids to the usable width while preserving readable labels and D-pad targets.
+
+Use slim page headers, grouped tabs, and outlined filters to distinguish navigation and actions from content. Pair section titles and key controls with meaningful icons. Rail and header surfaces meet the shell edges inside system insets, with compact gutters around the browsing content.
 
 ### Screens and behavior
 | Screen | Requirements |
@@ -228,9 +230,9 @@ Use a dark, cinematic interface with neutral surfaces and a restrained gravity-i
 | Onboarding | Privacy summary, language, sign-in entry |
 | Authentication | QR, phone/code/password fallback, proxy access before login |
 | Home | Continue Watching, recent media, selected channels, loading/empty states |
-| Chats | Channel/group/private filters, paged list, unread indicators |
-| Conversation | Message timeline, media grid, captions, media detail |
-| Library | Videos/photos/audio, favorites, local progress; no full-account crawl |
+| Chats | Synced Telegram folders, channel/group/private and unread filters, paged lists, title search |
+| Conversation | Message timeline, photo gallery, media type filters, captions, media detail |
+| Library | Videos/photos/audio, favorites, local progress, history filters and ordering; no full-account crawl |
 | Search | Chat search and supported message/media search, debounced input |
 | Player | Full-screen controls, tracks, progress, retry |
 | Settings | Language, appearance, proxy, storage, playback, privacy, about |

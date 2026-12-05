@@ -25,6 +25,7 @@ class ChatStoreArchiveTest {
         session.archiveChatIds = listOf(7L)
 
         assertEquals(Outcome.Success(Unit), store.refresh())
+        assertEquals(Outcome.Success(Unit), store.refresh(ChatFilter.ARCHIVED))
 
         assertEquals(setOf(ChatId(42L)), store.observe(ChatFilter.ALL).first().map { it.id }.toSet())
         assertEquals(setOf(ChatId(7L)), store.observe(ChatFilter.ARCHIVED).first().map { it.id }.toSet())
@@ -40,6 +41,6 @@ class ChatStoreArchiveTest {
 
         store.refresh()
 
-        assertEquals(setOf(ChatId(11L), ChatId(12L)), store.chats.value.keys)
+        assertEquals(setOf(ChatId(11L), ChatId(12L)), store.observe(ChatFilter.ALL).first().map { it.id }.toSet())
     }
 }

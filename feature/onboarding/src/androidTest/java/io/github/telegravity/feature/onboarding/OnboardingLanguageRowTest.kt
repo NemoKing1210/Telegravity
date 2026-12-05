@@ -13,8 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The language row is the first thing a new user meets and the only place the language can be
- * chosen before sign-in. The active choice must reach TalkBack as state, not only as colour.
+ * The language selector before sign-in exposes the applied value and selected option.
  */
 class OnboardingLanguageRowTest {
 
@@ -25,6 +24,7 @@ class OnboardingLanguageRowTest {
     fun theActiveLanguageIsExposedAsSelectedState() {
         show(AppLanguage.RUSSIAN)
 
+        composeRule.onNodeWithTag("onboarding_language_select").performClick()
         composeRule.onNodeWithTag("onboarding_language_russian").assertIsSelected()
         composeRule.onNodeWithTag("onboarding_language_english").assertIsNotSelected()
         composeRule.onNodeWithTag("onboarding_language_system").assertIsNotSelected()
@@ -35,10 +35,12 @@ class OnboardingLanguageRowTest {
         val actions = mutableListOf<OnboardingAction>()
         show(AppLanguage.SYSTEM, actions)
 
-        composeRule.onNodeWithTag("onboarding_language_system").assertIsDisplayed()
+        val launcher = composeRule.onNodeWithTag("onboarding_language_select")
+        launcher.assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("onboarding_language_english").performClick()
         assertEquals(OnboardingAction.SetLanguage(AppLanguage.ENGLISH), actions.last())
 
+        launcher.performClick()
         composeRule.onNodeWithTag("onboarding_language_russian").performClick()
         assertEquals(OnboardingAction.SetLanguage(AppLanguage.RUSSIAN), actions.last())
     }

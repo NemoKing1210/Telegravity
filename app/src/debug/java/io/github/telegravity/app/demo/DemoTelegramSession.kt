@@ -96,6 +96,7 @@ internal class DemoTelegramSession(
     }
 
     override suspend fun request(request: JsonObject, timeoutMs: Long): Outcome<JsonObject> {
+        if (request.type() == "loadChats") return Outcome.Failure(AppError.NotFound("End of demo list"))
         val response = handle(request)
             ?: return Outcome.Failure(AppError.Unknown(message = "Demo session cannot send ${request.type()}"))
         return Outcome.Success(response)
@@ -164,8 +165,8 @@ internal class DemoTelegramSession(
     }
 
     private fun handle(request: JsonObject): JsonObject? = when (request.type()) {
-        "getChats" -> content.chatsPage(listTypeOf(request))
-        "loadChats" -> buildJsonObject {}
+        "getChats" -> content.chatsPage(listTypeOf(request), request.obj("chat_list")?.int("chat_folder_id"))
+        "getCurrentState" -> content.stateSnapshot()
         "getChat" -> request.long("chat_id")?.let(content::chat)
         "getChatHistory" -> request.long("chat_id")?.let { chatId ->
             content.history(

@@ -14,7 +14,7 @@
     <string name="settings_accent_rose">Розовый</string>
     <string name="settings_appearance_scale">Масштаб интерфейса</string>
     <string name="settings_scale_percent">%1$d%%</string>
-    <string name="settings_appearance_focus_animation">Анимация фокуса</string>
+    <string name="settings_appearance_focus_animation">Анимации интерфейса</string>
     <string name="settings_appearance_focus_on">Вкл.</string>
     <string name="settings_appearance_focus_off">Выкл.</string>
     <string name="settings_appearance_reset">Сбросить внешний вид</string>
@@ -74,8 +74,7 @@
     <string name="settings_language_system">Системный</string>
     <string name="settings_playback_title">Воспроизведение</string>
     <string name="settings_playback_resume_hint">Продолжать видео и аудио с места остановки. Если выключено, каждый элемент начинается с начала; сохранённый прогресс остаётся.</string>
-    <string name="settings_playback_on">Продолжать воспроизведение</string>
-    <string name="settings_playback_off">Начинать с начала</string>
+    <string name="settings_playback_resume">Продолжать воспроизведение</string>
     <string name="settings_accounts_title">Аккаунты</string>
     <string name="settings_accounts_hint">У каждого аккаунта своя сессия Telegram и свои загрузки на этом устройстве. Выбор аккаунта сразу переключает на него.</string>
     <string name="settings_accounts_slot">Аккаунт %1$s</string>

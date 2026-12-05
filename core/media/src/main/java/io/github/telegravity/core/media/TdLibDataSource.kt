@@ -26,6 +26,7 @@ class TdLibDataSource @Inject constructor(
     private val files: TdFileAvailabilityProvider
 ) : BaseDataSource(true) {
 
+    private val transferLock = Any()
     private var dataSpec: DataSpec? = null
     private var fileId: Int = 0
     private var position: Long = 0
@@ -41,8 +42,12 @@ class TdLibDataSource @Inject constructor(
     private var closed: Boolean = false
 
     override fun open(dataSpec: DataSpec): Long {
-        transferInitializing(dataSpec)
-        this.dataSpec = dataSpec
+        synchronized(transferLock) {
+            closed = false
+            downloadComplete = false
+            availablePrefix = 0
+            transferInitializing(dataSpec)
+        }
         fileId = fileIdOf(dataSpec.uri)
         position = dataSpec.position
         val requested = requestedBytes(dataSpec)
@@ -59,13 +64,16 @@ class TdLibDataSource @Inject constructor(
             }
             TdFileAvailability.Unavailable -> throw IOException("TDLib file $fileId is not available")
         }
-        val opened = FileInputStream(path)
-        opened.channel.position(position)
-        stream = opened
-        val length = if (dataSpec.length == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong() else dataSpec.length
-        bytesRemaining = if (length == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong() else length
-        transferStarted(dataSpec)
-        return length
+        return synchronized(transferLock) {
+            if (closed) throw IOException("TDLib source for file $fileId was closed")
+            val opened = FileInputStream(path)
+            stream = opened
+            opened.channel.position(position)
+            bytesRemaining = dataSpec.length
+            this.dataSpec = dataSpec
+            transferStarted(dataSpec)
+            bytesRemaining
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -94,21 +102,29 @@ class TdLibDataSource @Inject constructor(
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
             bytesRemaining -= read
         }
-        bytesTransferred(read)
+        synchronized(transferLock) {
+            if (stream === input) bytesTransferred(read)
+        }
         return read
     }
 
     override fun getUri(): Uri? = dataSpec?.uri
 
     override fun close() {
-        closed = true
-        // A read blocked in await() is parked on the loading thread; cancelling the wait
-        // lets it return immediately instead of holding the thread for the full timeout.
-        waitJob?.cancel()
-        dataSpec = null
-        stream?.let { runCatching { it.close() } }
-        stream = null
-        transferEnded()
+        synchronized(transferLock) {
+            closed = true
+            // Cancel a waiting read without holding up the Media3 loading thread.
+            waitJob?.cancel()
+            val opened = dataSpec != null
+            dataSpec = null
+            val input = stream
+            stream = null
+            try {
+                input?.close()
+            } finally {
+                if (opened) transferEnded()
+            }
+        }
     }
 
     private fun ensureAvailable(position: Long, length: Long) {

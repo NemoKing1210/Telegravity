@@ -103,7 +103,7 @@ internal fun supergroup(isChannel: Boolean): JsonObject = buildJsonObject {
     put("supergroup_id", 1)
 }
 
-private fun formattedText(text: String): JsonObject = buildJsonObject {
+internal fun formattedText(text: String): JsonObject = buildJsonObject {
     put("@type", "formattedText")
     put("text", text)
 }

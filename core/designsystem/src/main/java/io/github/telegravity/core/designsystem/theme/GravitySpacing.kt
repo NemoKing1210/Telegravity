@@ -29,25 +29,25 @@ val LocalGravitySpacing = staticCompositionLocalOf { GravitySpacing }
 // The motion and scale values stay `val` so the public token names keep their camelCase spelling.
 @Suppress("MayBeConst")
 object GravityDimens {
-    val railWidthCompact: Dp = 152.dp
-    val railWidthWide: Dp = 176.dp
+    val railWidthCompact: Dp = 112.dp
+    val railWidthWide: Dp = 128.dp
 
     /** Wide enough to read on a TV at three metres and still fit inside a 48 dp target. */
     val focusBorder: Dp = 3.dp
-    val cardCorner: Dp = 12.dp
-    val cardGutter: Dp = 16.dp
+    val cardCorner: Dp = 10.dp
+    val cardGutter: Dp = 12.dp
     val minFocusableTarget: Dp = 48.dp
     val rowHeight: Dp = 56.dp
-    val rowWithSupportingLineHeight: Dp = 72.dp
-    val iconSize: Dp = 24.dp
-    val iconLabelSpacing: Dp = 12.dp
+    val rowWithSupportingLineHeight: Dp = 60.dp
+    val iconSize: Dp = 22.dp
+    val iconLabelSpacing: Dp = 8.dp
     val contentMaxWidth: Dp = 1600.dp
-    val cardScale: Float = 1.025f
+    val cardScale: Float = 1.015f
     val motionFastMs: Int = 120
     val motionStandardMs: Int = 150
 }
 
-/** Content width classes after the navigation rail and margins are taken out. */
+/** Width classes for the pane beside the navigation rail. */
 enum class GravityWindowSize { COMPACT, MEDIUM, WIDE }
 
 /**
@@ -67,15 +67,18 @@ data class GravityMetrics(
 )
 
 /**
- * Pure layout policy. Breakpoints are measured on the content area, not the raw screen, so a
- * rail never silently squeezes a grid into fewer readable columns.
+ * Pure layout policy. Grid columns are based on the usable width inside the pane
+ * after removing both the rail and the content margins.
  */
 object GravityLayout {
     const val COMPACT_MIN_DP = 760
     const val WIDE_MIN_DP = 1080
 
-    /** Above this system font scale a second media column stops being readable. */
+    /** Text scale at which headers reflow and media captions gain a second line. */
     const val LARGE_TEXT_SCALE = 1.3f
+    const val MAX_GRID_WIDTH_DP = 1440
+    const val MAX_GRID_COLUMNS = 6
+    private const val MIN_TILE_WIDTH_DP = 158
 
     fun windowSize(contentWidthDp: Int): GravityWindowSize = when {
         contentWidthDp < COMPACT_MIN_DP -> GravityWindowSize.COMPACT
@@ -83,13 +86,24 @@ object GravityLayout {
         else -> GravityWindowSize.WIDE
     }
 
-    fun railWidthDp(screenWidthDp: Int): Int = if (screenWidthDp < COMPACT_MIN_DP) 152 else 176
+    fun railWidthDp(screenWidthDp: Int): Int = if (screenWidthDp < COMPACT_MIN_DP) {
+        GravityDimens.railWidthCompact.value.toInt()
+    } else {
+        GravityDimens.railWidthWide.value.toInt()
+    }
 
-    fun mediaColumns(contentWidthDp: Int, fontScale: Float): Int = when {
-        fontScale >= LARGE_TEXT_SCALE -> 1
-        windowSize(contentWidthDp) == GravityWindowSize.COMPACT -> 2
-        windowSize(contentWidthDp) == GravityWindowSize.MEDIUM -> 3
-        else -> 4
+    fun browseGridWidthDp(usableWidthDp: Int): Int = usableWidthDp.coerceIn(0, MAX_GRID_WIDTH_DP)
+
+    fun mediaColumns(contentWidthDp: Int, fontScale: Float): Int {
+        val width = browseGridWidthDp(contentWidthDp)
+        val gutter = GravityDimens.cardGutter.value.toInt()
+        val tileWidth = (MIN_TILE_WIDTH_DP * fontScale.coerceAtLeast(1f)).roundToInt()
+        return ((width + gutter) / (tileWidth + gutter)).coerceIn(1, MAX_GRID_COLUMNS)
+    }
+
+    fun settingsCanSplit(bodyWidthDp: Int, fontScale: Float): Boolean {
+        val paneWidth = bodyWidthDp - GravitySpacing.lg.value
+        return paneWidth * 0.66f >= 480f && paneWidth * 0.34f >= 216f * fontScale
     }
 
     fun metrics(
@@ -103,14 +117,15 @@ object GravityLayout {
         val contentWidth = (availableWidth - railDp).coerceAtLeast(0)
         val size = windowSize(contentWidth)
         val wide = size != GravityWindowSize.COMPACT
+        val horizontalPadding = 12
         return GravityMetrics(
             windowSize = size,
             contentWidthDp = contentWidth,
             railWidth = railDp.dp,
-            contentHorizontalPadding = if (wide) 48.dp else 32.dp,
-            contentVerticalPadding = if (wide) 32.dp else 24.dp,
-            mediaColumns = mediaColumns(contentWidth, fontScale),
-            settingsSplit = wide,
+            contentHorizontalPadding = horizontalPadding.dp,
+            contentVerticalPadding = if (wide) 24.dp else 20.dp,
+            mediaColumns = mediaColumns(contentWidth - horizontalPadding * 2, fontScale),
+            settingsSplit = settingsCanSplit(contentWidth - horizontalPadding * 2, fontScale),
             railVisible = railVisible
         )
     }

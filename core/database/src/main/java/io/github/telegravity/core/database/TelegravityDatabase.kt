@@ -11,7 +11,7 @@ import io.github.telegravity.core.database.entity.PlaybackProgressEntity
 
 @Database(
     entities = [PlaybackProgressEntity::class, FavoriteEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class TelegravityDatabase : RoomDatabase() {
@@ -32,6 +32,16 @@ abstract class TelegravityDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS " +
                         "index_playback_progress_account_id_updated_at " +
                         "ON playback_progress (account_id, updated_at)"
+                )
+            }
+        }
+
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE playback_progress ADD COLUMN completed INTEGER NOT NULL DEFAULT 0")
+                database.execSQL(
+                    "UPDATE playback_progress SET completed = 1 " +
+                        "WHERE duration_ms > 0 AND CAST(position_ms AS REAL) / duration_ms >= 0.95"
                 )
             }
         }

@@ -3,6 +3,12 @@
     <string name="library_title">Медиатека</string>
     <string name="library_favorites_title">Избранное</string>
     <string name="library_tab_history">История</string>
+    <string name="library_order_title">Порядок истории</string>
+    <string name="library_order_recent">Сначала недавние</string>
+    <string name="library_order_in_progress">Сначала недосмотренные</string>
+    <string name="library_order_least_remaining">По оставшемуся времени</string>
+    <string name="library_time_remaining">Осталось %1$s</string>
+    <string name="library_resume_position">Позиция %1$s</string>
     <string name="library_filter_all">Все</string>
     <string name="library_filter_files">Файлы</string>
     <string name="library_filter_in_progress">В процессе</string>

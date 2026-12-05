@@ -7,6 +7,8 @@
     <string name="demo_private_title">Demo Private</string>
     <string name="demo_media_title">Demo Media</string>
     <string name="demo_archive_title">Demo Archive</string>
+    <string name="demo_watch_folder">Watch</string>
+    <string name="demo_social_folder">Social</string>
 
     <string name="demo_channel_message_1">Demo channel welcome</string>
     <string name="demo_channel_message_2">Second channel message</string>

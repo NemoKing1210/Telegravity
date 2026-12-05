@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,15 +12,10 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,27 +41,25 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.theme.GravityColors
-import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
-import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.model.AppError
+import io.github.telegravity.core.model.MediaKind
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -78,16 +70,18 @@ fun PlayerScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     val state by viewModel.state.collectAsStateWithLifecycle()
     val photoPosition by viewModel.photoPosition.collectAsStateWithLifecycle()
     SecureWindowWhileProtected(protected = state.media?.canBeSaved == false)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.pausePlayback() }
     DisposableEffect(Unit) {
-        onDispose {
-            viewModel.onAction(PlayerAction.SaveProgress)
-            viewModel.releasePlayback()
-        }
+        onDispose { viewModel.releasePlayback() }
+    }
+    val leave = {
+        viewModel.releasePlayback()
+        onBack()
     }
     if (viewModel.isGallery) {
-        PhotoGalleryContent(photoPosition, state, viewModel::onAction, onBack, modifier)
+        PhotoGalleryContent(photoPosition, state, viewModel::onAction, leave, modifier)
     } else {
-        PlayerContent(state, viewModel.platformPlayer, viewModel::onAction, onBack, modifier)
+        PlayerContent(state, viewModel.platformPlayer, viewModel::onAction, leave, modifier)
     }
 }
 
@@ -100,6 +94,10 @@ fun PlayerContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (state.media?.kind == MediaKind.PHOTO) {
+        PhotoGalleryContent(null, state, onAction, onBack, modifier, gallery = false)
+        return
+    }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var timelineFocused by remember { mutableStateOf(false) }
@@ -108,8 +106,9 @@ fun PlayerContent(
     val primaryFocus = remember { FocusRequester() }
     val promptFocus = remember { FocusRequester() }
     val surfaceFocus = remember { FocusRequester() }
-    val promptVisible = state.resumePrompt != null
     val hasError = state.error != null
+    val resumePrompt = state.resumePrompt.takeUnless { hasError }
+    val promptVisible = resumePrompt != null
     val playable = state.media?.kind?.isPlayable() == true
     val playing = state.isActivelyPlaying
     // Modal states, a focused timeline and a pending seek all suspend the four-second hide.
@@ -165,11 +164,10 @@ fun PlayerContent(
                 seekTargetMs = seekTargetMs,
                 onSeekTargetChange = { seekTargetMs = it },
                 onTimelineFocusChanged = { timelineFocused = it },
-                onOptionsOpenChanged = { optionsOpen = it },
-                modifier = Modifier.align(Alignment.BottomCenter)
+                onOptionsOpenChanged = { optionsOpen = it }
             )
         }
-        state.resumePrompt?.let { prompt ->
+        resumePrompt?.let { prompt ->
             ResumePromptPane(prompt, dispatch, promptFocus)
         }
     }
@@ -276,286 +274,6 @@ private fun HiddenKeySurface(focusRequester: FocusRequester, onReveal: () -> Uni
             }
     )
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
-}
-
-@Composable
-private fun PlayerOverlay(
-    state: PlayerUiState,
-    onAction: (PlayerAction) -> Unit,
-    primaryFocus: FocusRequester,
-    seekTargetMs: Long?,
-    onSeekTargetChange: (Long?) -> Unit,
-    onTimelineFocusChanged: (Boolean) -> Unit,
-    onOptionsOpenChanged: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val metrics = currentGravityMetrics(railVisible = false)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(GravityColors.Scrim)
-            .padding(horizontal = metrics.contentHorizontalPadding, vertical = GravitySpacing.md)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Same layered Back as the remote: a pending seek or an open panel closes first.
-            val backDispatcher =
-                checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-            GravityCard(
-                onClick = { backDispatcher.onBackPressed() },
-                modifier = Modifier
-                    .then(
-                        if (state.error == null && state.media?.kind?.isPlayable() != true) {
-                            Modifier.focusRequester(primaryFocus)
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .testTag("player_back")
-            ) {
-                PlayerControlLabel(R.string.player_back, DsR.drawable.gravity_ic_back)
-            }
-            Spacer(Modifier.width(GravitySpacing.md))
-            Text(
-                text = state.media?.caption ?: state.media?.fileName
-                    ?: stringResource(R.string.player_fallback_title),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("player_title"),
-                style = MaterialTheme.typography.headlineLarge,
-                color = GravityColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (state.error == null && state.media?.kind?.isPlayable() == true) {
-            Spacer(Modifier.height(GravitySpacing.md))
-            SeekTimeline(
-                state = state,
-                targetMs = seekTargetMs,
-                onTargetChange = onSeekTargetChange,
-                onFocusChanged = onTimelineFocusChanged,
-                onSeekTo = onAction
-            )
-            Spacer(Modifier.height(GravitySpacing.md))
-            TransportRow(state, onAction, primaryFocus)
-            Spacer(Modifier.height(GravitySpacing.md))
-        } else {
-            Spacer(Modifier.height(GravitySpacing.md))
-        }
-        if (state.error == null) {
-            Options(state, onAction, onOptionsOpenChanged)
-        }
-    }
-}
-
-/** Primary transport: Play/Pause holds focus; −10 s and +10 s sit beside it. */
-@Composable
-private fun TransportRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, primaryFocus: FocusRequester) {
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-        if (state.isSeekable) {
-            GravityCard(
-                onClick = { onAction(PlayerAction.SeekBy(-SEEK_STEP_MS)) },
-                modifier = Modifier.testTag("player_rewind")
-            ) {
-                PlayerControlLabel(R.string.player_rewind, DsR.drawable.gravity_ic_rewind)
-            }
-        }
-        GravityCard(
-            onClick = { onAction(PlayerAction.TogglePlay) },
-            modifier = Modifier
-                .testTag("player_toggle")
-                .focusRequester(primaryFocus)
-        ) {
-            PlayerControlLabel(
-                if (state.isPlaying) R.string.player_pause else R.string.player_play,
-                if (state.isPlaying) DsR.drawable.gravity_ic_pause else DsR.drawable.gravity_ic_play
-            )
-        }
-        if (state.isSeekable) {
-            GravityCard(
-                onClick = { onAction(PlayerAction.SeekBy(SEEK_STEP_MS)) },
-                modifier = Modifier.testTag("player_forward")
-            ) {
-                PlayerControlLabel(R.string.player_forward, DsR.drawable.gravity_ic_forward)
-            }
-        }
-        if (state.buffering) {
-            Text(
-                text = stringResource(R.string.player_buffering),
-                modifier = Modifier.testTag("player_buffering"),
-                style = MaterialTheme.typography.labelMedium,
-                color = GravityColors.TextSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerControlLabel(labelRes: Int, iconRes: Int) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = GravityColors.TextPrimary,
-            modifier = Modifier.width(GravityDimens.iconSize)
-        )
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelLarge,
-            color = GravityColors.TextPrimary
-        )
-    }
-}
-
-/**
- * Secondary options reached by Down from transport. Each launcher shows its current value, a
- * choice panel returns focus to the launcher when it closes, and Back closes an open panel
- * before the route is left.
- */
-@Composable
-private fun Options(state: PlayerUiState, onAction: (PlayerAction) -> Unit, onOptionsOpenChanged: (Boolean) -> Unit) {
-    val playable = state.media?.kind?.isPlayable() == true
-    var panel by remember { mutableStateOf<PlayerPanel?>(null) }
-    val tracksFocus = remember { FocusRequester() }
-    val speedFocus = remember { FocusRequester() }
-    val scaleFocus = remember { FocusRequester() }
-    val speedOptionFocus = remember { FocusRequester() }
-    val scaleOptionFocus = remember { FocusRequester() }
-
-    LaunchedEffect(panel, state.tracksVisible) {
-        onOptionsOpenChanged(panel != null || state.tracksVisible)
-    }
-    BackHandler(enabled = panel != null || state.tracksVisible) {
-        val closing = panel
-        panel = null
-        if (state.tracksVisible) {
-            onAction(PlayerAction.ToggleTracks)
-            runCatching { tracksFocus.requestFocus() }
-        } else if (closing == PlayerPanel.SPEED) {
-            runCatching { speedFocus.requestFocus() }
-        } else {
-            runCatching { scaleFocus.requestFocus() }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        OptionLaunchers(
-            state = state,
-            playable = playable,
-            tracksFocus = tracksFocus,
-            speedFocus = speedFocus,
-            scaleFocus = scaleFocus,
-            onTogglePanel = { target -> panel = if (panel == target) null else target },
-            onToggleTracks = {
-                onAction(PlayerAction.ToggleTracks)
-                if (state.tracksVisible) {
-                    runCatching { tracksFocus.requestFocus() }
-                }
-            },
-            onAction = onAction
-        )
-        when (panel) {
-            PlayerPanel.SPEED -> SpeedPanel(
-                state = state,
-                selectedFocus = speedOptionFocus,
-                onSelect = { speed ->
-                    onAction(PlayerAction.SelectSpeed(speed))
-                    panel = null
-                    runCatching { speedFocus.requestFocus() }
-                }
-            )
-            PlayerPanel.SCALE -> ScalePanel(
-                state = state,
-                selectedFocus = scaleOptionFocus,
-                onSelect = { scale ->
-                    onAction(PlayerAction.SelectScale(scale))
-                    panel = null
-                    runCatching { scaleFocus.requestFocus() }
-                }
-            )
-            null -> Unit
-        }
-        if (state.tracksVisible) {
-            TracksPanel(state, onAction)
-        }
-    }
-}
-
-/** The launcher chips: Favorite, Tracks when present, Speed and Aspect when playable. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OptionLaunchers(
-    state: PlayerUiState,
-    playable: Boolean,
-    tracksFocus: FocusRequester,
-    speedFocus: FocusRequester,
-    scaleFocus: FocusRequester,
-    onTogglePanel: (PlayerPanel) -> Unit,
-    onToggleTracks: () -> Unit,
-    onAction: (PlayerAction) -> Unit
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
-    ) {
-        if (state.media?.canBeSaved == true) {
-            GravityCard(
-                onClick = { onAction(PlayerAction.ToggleFavorite) },
-                modifier = Modifier.testTag("player_favorite")
-            ) {
-                PlayerControlLabel(
-                    if (state.isFavorite) R.string.player_unfavorite else R.string.player_favorite,
-                    DsR.drawable.gravity_ic_favorite
-                )
-            }
-        }
-        if (state.hasTracks) {
-            GravityCard(
-                onClick = onToggleTracks,
-                modifier = Modifier
-                    .testTag("player_tracks_toggle")
-                    .focusRequester(tracksFocus)
-            ) {
-                Text(
-                    text = stringResource(
-                        if (state.tracksVisible) R.string.player_tracks_hide else R.string.player_tracks
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
-            }
-        }
-        if (playable) {
-            GravityCard(
-                onClick = { onTogglePanel(PlayerPanel.SPEED) },
-                modifier = Modifier
-                    .testTag("player_speed")
-                    .focusRequester(speedFocus)
-            ) {
-                Text(
-                    text = stringResource(R.string.player_speed, speedLabel(state.speed)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
-            }
-            GravityCard(
-                onClick = { onTogglePanel(PlayerPanel.SCALE) },
-                modifier = Modifier
-                    .testTag("player_scale")
-                    .focusRequester(scaleFocus)
-            ) {
-                Text(
-                    text = stringResource(R.string.player_aspect, state.scale.label()),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
-            }
-        }
-    }
 }
 
 @OptIn(UnstableApi::class)

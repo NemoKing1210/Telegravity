@@ -50,43 +50,75 @@ class GravityTokensTest {
 
     @Test
     fun pageAndSectionTypeFollowTheTenFootScale() {
-        assertEquals(36f, GravityTypographyTokens.display.fontSize.value)
-        assertEquals(24f, GravityTypographyTokens.headline.fontSize.value)
-        assertEquals(20f, GravityTypographyTokens.title.fontSize.value)
-        assertEquals(18f, GravityTypographyTokens.body.fontSize.value)
-        assertEquals(16f, GravityTypographyTokens.label.fontSize.value)
+        assertEquals(32f, GravityTypographyTokens.display.fontSize.value)
+        assertEquals(22f, GravityTypographyTokens.headline.fontSize.value)
+        assertEquals(18f, GravityTypographyTokens.title.fontSize.value)
+        assertEquals(16f, GravityTypographyTokens.body.fontSize.value)
+        assertEquals(14f, GravityTypographyTokens.label.fontSize.value)
     }
 
     @Test
-    fun compactContentKeepsTwoColumnsAndCompactMargins() {
+    fun a720pTelevisionUsesThreeColumnsAndCompactMargins() {
         val metrics = GravityLayout.metrics(screenWidthDp = 640, fontScale = 1f, railVisible = true)
 
         assertEquals(GravityWindowSize.COMPACT, metrics.windowSize)
-        assertEquals(152.dp, metrics.railWidth)
-        assertEquals(32.dp, metrics.contentHorizontalPadding)
-        assertEquals(24.dp, metrics.contentVerticalPadding)
-        assertEquals(2, metrics.mediaColumns)
+        assertEquals(112.dp, metrics.railWidth)
+        assertEquals(12.dp, metrics.contentHorizontalPadding)
+        assertEquals(20.dp, metrics.contentVerticalPadding)
+        assertEquals(3, metrics.mediaColumns)
         assertEquals(false, metrics.settingsSplit)
     }
 
     @Test
-    fun a1080pTelevisionUsesThreeColumnsAfterTheRail() {
+    fun a1080pTelevisionUsesFourColumnsAfterTheRail() {
         val metrics = GravityLayout.metrics(screenWidthDp = 960, fontScale = 1f, railVisible = true)
 
-        assertEquals(784, metrics.contentWidthDp)
+        assertEquals(832, metrics.contentWidthDp)
         assertEquals(GravityWindowSize.MEDIUM, metrics.windowSize)
-        assertEquals(176.dp, metrics.railWidth)
-        assertEquals(48.dp, metrics.contentHorizontalPadding)
-        assertEquals(3, metrics.mediaColumns)
+        assertEquals(128.dp, metrics.railWidth)
+        assertEquals(12.dp, metrics.contentHorizontalPadding)
+        assertEquals(4, metrics.mediaColumns)
         assertTrue(metrics.settingsSplit)
     }
 
     @Test
-    fun a4kWideSurfaceUsesFourColumns() {
+    fun a4kWideSurfaceUsesSixColumns() {
         val metrics = GravityLayout.metrics(screenWidthDp = 1920, fontScale = 1f, railVisible = false)
 
         assertEquals(GravityWindowSize.WIDE, metrics.windowSize)
-        assertEquals(4, metrics.mediaColumns)
+        assertEquals(6, metrics.mediaColumns)
+        assertEquals(1440, GravityLayout.browseGridWidthDp(metrics.contentWidthDp))
+    }
+
+    @Test
+    fun gridColumnsUseTheTileWidthAndGutterRatherThanScreenClasses() {
+        assertEquals(1, GravityLayout.mediaColumns(327, fontScale = 1f))
+        assertEquals(2, GravityLayout.mediaColumns(328, fontScale = 1f))
+        assertEquals(2, GravityLayout.mediaColumns(497, fontScale = 1f))
+        assertEquals(3, GravityLayout.mediaColumns(498, fontScale = 1f))
+        assertEquals(5, GravityLayout.mediaColumns(838, fontScale = 1f))
+        assertEquals(6, GravityLayout.mediaColumns(2000, fontScale = 1f))
+    }
+
+    @Test
+    fun effectiveWidthControlsTheRailBreakpoint() {
+        assertEquals(112, GravityLayout.railWidthDp(759))
+        assertEquals(128, GravityLayout.railWidthDp(760))
+        val scaled = GravityLayout.metrics(
+            screenWidthDp = 900,
+            fontScale = 1f,
+            railVisible = true,
+            interfaceScale = 1.2f
+        )
+        assertEquals(112.dp, scaled.railWidth)
+    }
+
+    @Test
+    fun settingsRequiresRoomForTheDetailAndScaledCategoryLabels() {
+        assertEquals(false, GravityLayout.settingsCanSplit(750, fontScale = 1f))
+        assertTrue(GravityLayout.settingsCanSplit(752, fontScale = 1f))
+        assertEquals(false, GravityLayout.settingsCanSplit(808, fontScale = 1.5f))
+        assertTrue(GravityLayout.settingsCanSplit(1024, fontScale = 1.5f))
     }
 
     @Test
@@ -98,16 +130,16 @@ class GravityTokensTest {
             interfaceScale = 1.2f
         )
 
-        assertEquals(624, metrics.contentWidthDp)
-        assertEquals(2, metrics.mediaColumns)
+        assertEquals(672, metrics.contentWidthDp)
+        assertEquals(3, metrics.mediaColumns)
         assertEquals(false, metrics.settingsSplit)
     }
 
     @Test
-    fun largeTextDropsToOneColumnSoTitlesStayReadable() {
-        val metrics = GravityLayout.metrics(screenWidthDp = 1920, fontScale = 1.5f, railVisible = false)
-
-        assertEquals(1, metrics.mediaColumns)
+    fun largeTextReducesColumnCountAccordingToAvailableWidth() {
+        assertEquals(1, GravityLayout.mediaColumns(450, fontScale = 1.5f))
+        assertEquals(2, GravityLayout.mediaColumns(504, fontScale = 1.3f))
+        assertEquals(5, GravityLayout.mediaColumns(1440, fontScale = 1.5f))
     }
 
     @Test
@@ -116,7 +148,7 @@ class GravityTokensTest {
         val withoutRail = GravityLayout.metrics(screenWidthDp = 960, fontScale = 1f, railVisible = false)
 
         assertEquals(960, withoutRail.contentWidthDp)
-        assertEquals(withRail.contentWidthDp + 176, withoutRail.contentWidthDp)
+        assertEquals(withRail.contentWidthDp + 128, withoutRail.contentWidthDp)
         assertEquals(0.dp, withoutRail.railWidth)
     }
 

@@ -36,6 +36,26 @@ class PhotoGalleryContentTest {
     }
 
     @Test
+    fun okHidesTheToolbarWhileBrowsingAndDownBringsItBack() {
+        val actions = show(LayoutDirection.Ltr)
+        val viewport = composeRule.onNodeWithTag("photo_gallery_viewport")
+        val back = composeRule.onNodeWithTag("player_back")
+
+        viewport.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        back.assertDoesNotExist()
+        composeRule.onNodeWithTag("photo_gallery_position").assertDoesNotExist()
+        viewport.assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        assertEquals(listOf(PlayerAction.BrowsePhoto(forward = true)), actions)
+        viewport.performKeyInput { pressKey(Key.DirectionDown) }
+        back.assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        viewport.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        back.assertDoesNotExist()
+        viewport.performKeyInput { pressKey(Key.DirectionCenter) }
+        viewport.assertIsFocused()
+        composeRule.onNodeWithTag("photo_gallery_position").assertExists()
+    }
+
+    @Test
     fun rightBrowsesBackwardInRtl() {
         val actions = show(LayoutDirection.Rtl)
         composeRule.onNodeWithTag("photo_gallery_viewport").performKeyInput { pressKey(Key.DirectionRight) }

@@ -7,6 +7,8 @@
     <string name="demo_private_title">Демо-личные</string>
     <string name="demo_media_title">Демо-медиа</string>
     <string name="demo_archive_title">Демо-архив</string>
+    <string name="demo_watch_folder">К просмотру</string>
+    <string name="demo_social_folder">Общение</string>
 
     <string name="demo_channel_message_1">Добро пожаловать в демо-канал</string>
     <string name="demo_channel_message_2">Второе сообщение канала</string>

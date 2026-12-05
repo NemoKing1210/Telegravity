@@ -29,10 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.component.GravityCard
-import io.github.telegravity.core.designsystem.component.GravityChip
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityFocusSurface
 import io.github.telegravity.core.designsystem.component.GravityQueryInput
+import io.github.telegravity.core.designsystem.component.GravitySwitch
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.model.MessageSummary
@@ -73,10 +73,10 @@ internal fun SearchPanel(
                 onAction(ConversationAction.SearchQueryChanged(it))
             }
         )
-        GravityChip(
+        GravitySwitch(
             label = stringResource(R.string.conversation_search_media_only),
-            selected = state.searchMediaOnly,
-            onClick = {
+            checked = state.searchMediaOnly,
+            onCheckedChange = {
                 focusMemory.clear()
                 onAction(ConversationAction.ToggleSearchMediaOnly)
             },

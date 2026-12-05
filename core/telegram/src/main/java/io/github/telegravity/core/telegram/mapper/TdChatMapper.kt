@@ -32,7 +32,8 @@ object TdChatMapper {
             unreadCount = chat.int("unread_count") ?: 0,
             lastMessageAtEpochMs = lastMessage?.long("date")?.times(1000L),
             photoFileId = chat.obj("photo")?.obj("small")?.int("id"),
-            isArchived = archived
+            isArchived = archived,
+            isMarkedUnread = chat.boolean("is_marked_as_unread") == true
         )
     }
 }

@@ -1,13 +1,16 @@
 package io.github.telegravity.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,21 +34,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.component.GravityConfirmDialog
+import io.github.telegravity.core.designsystem.component.GravityHeaderAction
+import io.github.telegravity.core.designsystem.component.GravityPageBody
+import io.github.telegravity.core.designsystem.component.GravityPageHeader
+import io.github.telegravity.core.designsystem.component.GravitySelect
+import io.github.telegravity.core.designsystem.component.GravitySelectOption
+import io.github.telegravity.core.designsystem.component.GravitySwitch
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityLayout
+import io.github.telegravity.core.designsystem.theme.GravityMetrics
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.model.AppLanguage
@@ -86,6 +103,20 @@ fun SettingsContent(
     appVersion: String = ""
 ) {
     val metrics = currentGravityMetrics(railVisible = true)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val bodyWidth = maxWidth - metrics.contentHorizontalPadding * 2
+        val split = GravityLayout.settingsCanSplit(bodyWidth.value.toInt(), LocalDensity.current.fontScale)
+        SettingsPane(state, viewModel, appVersion, metrics.copy(settingsSplit = split))
+    }
+}
+
+@Composable
+private fun SettingsPane(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    appVersion: String,
+    metrics: GravityMetrics
+) {
     var active by rememberSaveable { mutableStateOf(SettingsCategory.ACCOUNTS) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
     var detailFocused by remember { mutableStateOf(false) }
@@ -121,7 +152,7 @@ fun SettingsContent(
     SettingsLayout(
         active = active,
         detailOpen = detailOpen,
-        split = metrics.settingsSplit,
+        metrics = metrics,
         state = state,
         viewModel = viewModel,
         appVersion = appVersion,
@@ -133,12 +164,7 @@ fun SettingsContent(
         onDetailFocusChanged = { focused ->
             detailFocused = focused
             if (focused && active == SettingsCategory.APPEARANCE) detailOpen = true
-        },
-        modifier = modifier
-            .padding(
-                horizontal = metrics.contentHorizontalPadding,
-                vertical = metrics.contentVerticalPadding
-            )
+        }
     )
 
     BackHandler(
@@ -154,7 +180,7 @@ fun SettingsContent(
 private fun SettingsLayout(
     active: SettingsCategory,
     detailOpen: Boolean,
-    split: Boolean,
+    metrics: GravityMetrics,
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     appVersion: String,
@@ -166,20 +192,35 @@ private fun SettingsLayout(
     onDetailFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        if (split) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.weight(0.34f)) {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        modifier = Modifier.testTag("settings_title"),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = GravityColors.TextPrimary
+    Column(modifier = modifier.fillMaxSize()) {
+        GravityPageHeader(
+            title = stringResource(R.string.settings_title),
+            iconRes = DsR.drawable.gravity_ic_settings,
+            titleModifier = Modifier.testTag("settings_title")
+        )
+        GravityPageBody(metrics) {
+            Spacer(Modifier.height(GravitySpacing.md))
+            if (metrics.settingsSplit) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.weight(0.34f)) {
+                        CategoryList(active = active, activeFocus = categoryFocus, onEnter = onEnter)
+                    }
+                    Spacer(Modifier.width(GravitySpacing.lg))
+                    DetailPane(
+                        category = active,
+                        state = state,
+                        viewModel = viewModel,
+                        appVersion = appVersion,
+                        firstFocus = detailFirstFocus,
+                        appearanceFocus = appearanceFocus,
+                        onBack = null,
+                        modifier = Modifier
+                            .weight(0.66f)
+                            .onFocusChanged { onDetailFocusChanged(it.hasFocus) }
+                            .focusGroup()
                     )
-                    Spacer(Modifier.height(GravitySpacing.lg))
-                    CategoryList(active = active, activeFocus = categoryFocus, onEnter = onEnter)
                 }
-                Spacer(Modifier.width(GravitySpacing.xl))
+            } else if (detailOpen) {
                 DetailPane(
                     category = active,
                     state = state,
@@ -187,33 +228,10 @@ private fun SettingsLayout(
                     appVersion = appVersion,
                     firstFocus = detailFirstFocus,
                     appearanceFocus = appearanceFocus,
-                    onBack = null,
-                    modifier = Modifier
-                        .weight(0.66f)
-                        .onFocusChanged { onDetailFocusChanged(it.hasFocus) }
-                        .focusGroup()
+                    onBack = onLeaveDetail,
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-        } else if (detailOpen) {
-            DetailPane(
-                category = active,
-                state = state,
-                viewModel = viewModel,
-                appVersion = appVersion,
-                firstFocus = detailFirstFocus,
-                appearanceFocus = appearanceFocus,
-                onBack = onLeaveDetail,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = stringResource(R.string.settings_title),
-                    modifier = Modifier.testTag("settings_title"),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = GravityColors.TextPrimary
-                )
-                Spacer(Modifier.height(GravitySpacing.lg))
+            } else {
                 CategoryList(active = active, activeFocus = categoryFocus, onEnter = onEnter)
             }
         }
@@ -225,29 +243,42 @@ private fun CategoryList(active: SettingsCategory, activeFocus: FocusRequester, 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+            .background(GravityColors.Surface, GravityShapes.card)
+            .verticalScroll(rememberScrollState())
+            .padding(GravitySpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
     ) {
         SettingsCategory.entries.forEach { category ->
             GravityCard(
                 onClick = { onEnter(category) },
                 selected = category == active,
+                background = Color.Transparent,
+                contentPadding = PaddingValues(GravitySpacing.sm),
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (category == active) Modifier.focusRequester(activeFocus) else Modifier)
                     .testTag("settings_category_${category.name.lowercase()}")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.width(3.dp).height(GravitySpacing.lg)
+                            .background(
+                                if (category == active) GravityColors.Accent else Color.Transparent,
+                                GravityShapes.pill
+                            )
+                    )
                     Icon(
                         painter = painterResource(category.iconRes),
                         contentDescription = null,
                         tint = if (category == active) GravityColors.Accent else GravityColors.TextSecondary,
                         modifier = Modifier.width(GravityDimens.iconSize)
                     )
-                    Spacer(Modifier.width(GravityDimens.iconLabelSpacing))
                     Text(
                         text = stringResource(category.labelRes),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = if (category == active) GravityColors.Accent else GravityColors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -269,15 +300,37 @@ private fun DetailPane(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    Column(modifier.fillMaxSize().testTag("settings_detail")) {
+        DetailHeader(category = category, onBack = onBack)
+        Spacer(Modifier.height(GravitySpacing.md))
+        DetailContent(
+            category = category,
+            state = state,
+            viewModel = viewModel,
+            appVersion = appVersion,
+            firstFocus = firstFocus,
+            appearanceFocus = appearanceFocus,
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun DetailContent(
+    category: SettingsCategory,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    appVersion: String,
+    firstFocus: FocusRequester,
+    appearanceFocus: MutableState<String>,
+    modifier: Modifier = Modifier
+) {
     val readOnly = category == SettingsCategory.PRIVACY || category == SettingsCategory.ABOUT
     Column(
         modifier = modifier
-            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .then(if (readOnly) Modifier.focusRequester(firstFocus).focusable() else Modifier)
     ) {
-        DetailHeader(category = category, onBack = onBack)
-        Spacer(Modifier.height(GravitySpacing.md))
         when (category) {
             SettingsCategory.ACCOUNTS -> {
                 AccountSection(state)
@@ -346,23 +399,30 @@ private fun DetailPane(
 private fun DetailHeader(category: SettingsCategory, onBack: (() -> Unit)?) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
-            GravityCard(onClick = onBack, modifier = Modifier.testTag("settings_back")) {
-                Text(
-                    text = stringResource(R.string.settings_back),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.TextPrimary
-                )
-            }
-            Spacer(Modifier.width(GravitySpacing.md))
+            GravityHeaderAction(
+                label = stringResource(R.string.settings_back),
+                iconRes = DsR.drawable.gravity_ic_back,
+                onClick = onBack,
+                modifier = Modifier.testTag("settings_back")
+            )
+        } else {
+            Icon(
+                painter = painterResource(category.iconRes),
+                contentDescription = null,
+                tint = GravityColors.Accent,
+                modifier = Modifier.width(GravityDimens.iconSize)
+            )
         }
+        Spacer(Modifier.width(GravitySpacing.sm))
         Text(
             text = stringResource(category.labelRes),
             modifier = Modifier
                 .weight(1f)
+                .semantics { heading() }
                 .testTag("settings_detail_title"),
             style = MaterialTheme.typography.headlineLarge,
             color = GravityColors.TextPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -492,28 +552,19 @@ internal fun PlaybackSection(
     onSetResumePlayback: (Boolean) -> Unit,
     firstFocus: FocusRequester? = null
 ) {
-    SectionTitle(stringResource(R.string.settings_playback_title))
+    GravitySwitch(
+        label = stringResource(R.string.settings_playback_resume),
+        checked = resumePlayback,
+        onCheckedChange = onSetResumePlayback,
+        modifier = Modifier.testTag("settings_playback_resume")
+            .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+    )
+    Spacer(Modifier.height(GravitySpacing.sm))
     Text(
         text = stringResource(R.string.settings_playback_resume_hint),
         style = MaterialTheme.typography.bodyLarge,
         color = GravityColors.TextSecondary
     )
-    Spacer(Modifier.height(GravitySpacing.sm))
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-        ChoiceOption(
-            label = stringResource(R.string.settings_playback_on),
-            selected = resumePlayback,
-            tag = "settings_playback_on",
-            focusRequester = firstFocus,
-            onClick = { onSetResumePlayback(true) }
-        )
-        ChoiceOption(
-            label = stringResource(R.string.settings_playback_off),
-            selected = !resumePlayback,
-            tag = "settings_playback_off",
-            onClick = { onSetResumePlayback(false) }
-        )
-    }
 }
 
 @Composable
@@ -543,31 +594,32 @@ private fun AboutSection(appVersion: String) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageSection(language: AppLanguage, viewModel: SettingsViewModel, firstFocus: FocusRequester? = null) {
-    SectionTitle(stringResource(R.string.settings_language_title))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-        ChoiceOption(
-            label = stringResource(R.string.settings_language_system),
-            selected = language == AppLanguage.SYSTEM,
-            tag = "settings_language_system",
-            focusRequester = firstFocus,
-            onClick = { viewModel.setLanguage(AppLanguage.SYSTEM) }
-        )
-        ChoiceOption(
-            label = stringResource(R.string.settings_language_english),
-            selected = language == AppLanguage.ENGLISH,
-            tag = "settings_language_english",
-            onClick = { viewModel.setLanguage(AppLanguage.ENGLISH) }
-        )
-        ChoiceOption(
-            label = stringResource(R.string.settings_language_russian),
-            selected = language == AppLanguage.RUSSIAN,
-            tag = "settings_language_russian",
-            onClick = { viewModel.setLanguage(AppLanguage.RUSSIAN) }
-        )
-    }
+    GravitySelect(
+        label = stringResource(R.string.settings_language_title),
+        selectedValue = language,
+        options = listOf(
+            GravitySelectOption(
+                AppLanguage.SYSTEM,
+                stringResource(R.string.settings_language_system),
+                "settings_language_system"
+            ),
+            GravitySelectOption(
+                AppLanguage.ENGLISH,
+                stringResource(R.string.settings_language_english),
+                "settings_language_english"
+            ),
+            GravitySelectOption(
+                AppLanguage.RUSSIAN,
+                stringResource(R.string.settings_language_russian),
+                "settings_language_russian"
+            )
+        ),
+        onSelect = viewModel::setLanguage,
+        modifier = Modifier.testTag("settings_language_select")
+            .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+    )
 }
 
 @Composable

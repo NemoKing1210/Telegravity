@@ -18,7 +18,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): TelegravityDatabase =
         Room.databaseBuilder(context, TelegravityDatabase::class.java, TelegravityDatabase.NAME)
-            .addMigrations(TelegravityDatabase.MIGRATION_1_2)
+            .addMigrations(TelegravityDatabase.MIGRATION_1_2, TelegravityDatabase.MIGRATION_2_3)
             .build()
 
     @Provides

@@ -1,5 +1,7 @@
 package io.github.telegravity.core.data.auth
 
+import io.github.telegravity.core.data.chat.ChatStore
+import io.github.telegravity.core.data.chat.MessageStore
 import io.github.telegravity.core.domain.AuthRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.ProxyRepository
@@ -21,7 +23,9 @@ import kotlinx.coroutines.flow.first
 class AuthRepositoryImpl @Inject constructor(
     private val session: TelegramSession,
     private val proxy: ProxyRepository,
-    private val slots: AccountSlotStore
+    private val slots: AccountSlotStore,
+    private val chats: ChatStore,
+    private val messages: MessageStore
 ) : AuthRepository {
     override val authState: Flow<AuthState> = session.authState
     override val connectionState: Flow<ConnectionState> = session.connectionState
@@ -50,7 +54,12 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun register(firstName: String, lastName: String): Outcome<Unit> =
         session.register(firstName, lastName)
 
-    override suspend fun logout(): Outcome<Unit> = session.logout()
+    override suspend fun logout(): Outcome<Unit> = session.logout().also { result ->
+        if (result is Outcome.Success) {
+            chats.reset()
+            messages.reset()
+        }
+    }
 
     override suspend fun close() = session.close()
 }

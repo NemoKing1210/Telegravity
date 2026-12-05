@@ -13,6 +13,9 @@ Read these before changing anything, in this order:
 2. **`docs/architecture/`** — module boundaries and system overview.
 3. **`docs/development/native-tdlib.md`** — pinned toolchain and TDLib revision.
 4. **This guide** — execution rules for day-to-day work.
+5. **[`DESIGN.md`](DESIGN.md)** — required for UI work. Use it when planning, creating, updating,
+   or reviewing screens and shared components. Check layout, visual hierarchy, D-pad focus and
+   Back behavior, accessibility, localization, and the applicable acceptance criteria.
 
 If a request conflicts with `PLAN.md`, stop and surface the conflict. Scope changes require
 an explicit `PLAN.md` amendment, not an undocumented shortcut. Phase status and acceptance
@@ -182,6 +185,7 @@ A task is complete only when all applicable items hold:
 
 - [ ] Code compiles and the relevant tests and lint pass (or failures are documented).
 - [ ] Behavior changes have tests; new UI is verified with D-pad-only navigation.
+- [ ] UI changes follow [`DESIGN.md`](DESIGN.md) and meet its applicable acceptance criteria.
 - [ ] No hardcoded user-facing strings; `values` and `values-ru` stay in parity.
 - [ ] Module boundaries, account isolation and security controls are preserved.
 - [ ] Documentation and `PLAN.md` evidence are updated where the change requires it.
@@ -191,6 +195,7 @@ A task is complete only when all applicable items hold:
 ## 10. References
 
 - [`PLAN.md`](PLAN.md) — product and engineering specification
+- [`DESIGN.md`](DESIGN.md) — interface specification and TV interaction patterns
 - [`docs/architecture/overview.md`](docs/architecture/overview.md)
 - [`docs/architecture/module-boundaries.md`](docs/architecture/module-boundaries.md)
 - [`docs/development/getting-started.md`](docs/development/getting-started.md)

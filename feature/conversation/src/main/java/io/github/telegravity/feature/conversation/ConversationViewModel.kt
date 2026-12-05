@@ -7,11 +7,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.telegravity.core.domain.ChatRepository
 import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
+import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatSummary
+import io.github.telegravity.core.model.MediaItem
+import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.model.MessageSummary
+import io.github.telegravity.core.model.PlaybackProgress
 import io.github.telegravity.core.navigation.ConversationRoute
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -21,11 +26,21 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class ConversationTab { MESSAGES, MEDIA, PHOTOS }
+
+enum class ConversationMediaFilter(val kind: MediaKind?, val compactRows: Boolean = false) {
+    ALL(null),
+    VIDEO(MediaKind.VIDEO),
+    AUDIO(MediaKind.AUDIO, compactRows = true),
+    FILES(MediaKind.DOCUMENT, compactRows = true)
+}
 
 data class ConversationUiState(
     val chatId: ChatId,
@@ -42,13 +57,18 @@ data class ConversationUiState(
     val loading: Boolean = true,
     val loadingOlder: Boolean = false,
     val endReached: Boolean = false,
-    val error: AppError? = null
+    val error: AppError? = null,
+    val mediaFilter: ConversationMediaFilter = ConversationMediaFilter.ALL,
+    val videoProgress: Map<MediaKey, PlaybackProgress> = emptyMap()
 ) {
     val title: String?
         get() = chat?.title
 
-    val mediaMessages: List<MessageSummary>
-        get() = messages.filter { it.media.isNotEmpty() }
+    val visibleMedia: List<MediaItem>
+        get() {
+            val kind = if (tab == ConversationTab.PHOTOS) MediaKind.PHOTO else mediaFilter.kind
+            return messages.asSequence().flatMap { it.media }.filter { kind == null || it.kind == kind }.toList()
+        }
 
     val selectedMessage: MessageSummary?
         get() = selectedMessageId?.let { id ->
@@ -64,6 +84,7 @@ sealed interface ConversationAction {
     data object LoadOlder : ConversationAction
     data object DismissError : ConversationAction
     data class SelectTab(val tab: ConversationTab) : ConversationAction
+    data class SelectMediaFilter(val filter: ConversationMediaFilter) : ConversationAction
     data class SelectMessage(val messageId: MessageId) : ConversationAction
     data object CloseDetails : ConversationAction
     data object OpenSearch : ConversationAction
@@ -76,19 +97,28 @@ sealed interface ConversationAction {
 class ConversationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     chats: ChatRepository,
-    private val messages: MessageRepository
+    private val messages: MessageRepository,
+    progress: PlaybackProgressRepository
 ) : ViewModel() {
 
     private val chatId = ChatId(savedStateHandle.get<Long>(ConversationRoute.CHAT_ID_ARG) ?: UNKNOWN_CHAT_ID)
     private val invalidRoute = chatId.value == UNKNOWN_CHAT_ID
     private val local = MutableStateFlow(LocalState(loading = !invalidRoute))
     private var searchJob: Job? = null
+    private val playback = if (invalidRoute) {
+        flowOf(emptyMap())
+    } else {
+        progress.observeForChat(chatId).map { entries ->
+            entries.associateBy { MediaKey(it.accountId, it.chatId, it.messageId) }
+        }
+    }
 
     val state: StateFlow<ConversationUiState> = combine(
         chats.observeChat(chatId),
         messages.observeMessages(chatId),
-        local
-    ) { chat, list, localState ->
+        local,
+        playback.onStart { emit(emptyMap()) }
+    ) { chat, list, localState, savedProgress ->
         ConversationUiState(
             chatId = chatId,
             chat = chat,
@@ -104,7 +134,9 @@ class ConversationViewModel @Inject constructor(
             loading = localState.loading,
             loadingOlder = localState.loadingOlder,
             endReached = localState.endReached,
-            error = localState.error
+            error = localState.error,
+            mediaFilter = localState.mediaFilter,
+            videoProgress = savedProgress
         )
     }.stateIn(
         scope = viewModelScope,
@@ -128,6 +160,7 @@ class ConversationViewModel @Inject constructor(
             is ConversationAction.SelectTab -> local.update {
                 it.copy(tab = action.tab, selectedMessageId = null)
             }
+            is ConversationAction.SelectMediaFilter -> local.update { it.copy(mediaFilter = action.filter) }
             is ConversationAction.SelectMessage -> local.update { it.copy(selectedMessageId = action.messageId) }
             ConversationAction.CloseDetails -> local.update { it.copy(selectedMessageId = null) }
             ConversationAction.OpenSearch -> local.update {
@@ -250,7 +283,8 @@ class ConversationViewModel @Inject constructor(
         val loading: Boolean = true,
         val loadingOlder: Boolean = false,
         val endReached: Boolean = false,
-        val error: AppError? = null
+        val error: AppError? = null,
+        val mediaFilter: ConversationMediaFilter = ConversationMediaFilter.ALL
     )
 
     private companion object {

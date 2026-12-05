@@ -1,12 +1,14 @@
 package io.github.telegravity.core.domain
 
 import io.github.telegravity.core.model.ChatFilter
+import io.github.telegravity.core.model.ChatFolders
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatSummary
 import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.model.MessageSummary
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface ChatRepository {
     fun observeChats(filter: ChatFilter = ChatFilter.ALL): Flow<List<ChatSummary>>
@@ -14,11 +16,19 @@ interface ChatRepository {
 
     suspend fun refresh(filter: ChatFilter = ChatFilter.ALL): Outcome<Unit>
     suspend fun loadMore(filter: ChatFilter = ChatFilter.ALL): Outcome<Boolean>
+
+    fun observeFolders(): Flow<ChatFolders> = flowOf(ChatFolders())
+    fun observeFolder(id: Long): Flow<List<ChatSummary>> = flowOf(emptyList())
+    suspend fun refreshFolder(id: Long): Outcome<Unit> = Outcome.Success(Unit)
+    suspend fun loadMoreInFolder(id: Long): Outcome<Boolean> = Outcome.Success(false)
 }
 
 interface MessageRepository {
     fun observeMessages(chatId: ChatId): Flow<List<MessageSummary>>
     fun observeMedia(chatId: ChatId): Flow<List<MediaItem>>
+
+    /** Recent media from history already in memory, without loading or marking messages read. */
+    fun observeRecentCachedMedia(chatIds: Set<ChatId>, limit: Int): Flow<List<MediaItem>> = flowOf(emptyList())
 
     suspend fun refresh(chatId: ChatId): Outcome<Unit>
     suspend fun loadOlder(chatId: ChatId): Outcome<Boolean>

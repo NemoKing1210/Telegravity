@@ -124,6 +124,47 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun leavingDuringTheFirstPlaybackIntervalPersistsTheLatestPosition() = runTest {
+        playerViewModel().also { runCurrent() }
+        engines.last.position = 2_500
+
+        releasePlayback()
+
+        assertEquals(2_500L, progressRepository.stored?.positionMs)
+    }
+
+    @Test
+    fun endingBeforeTheFirstProgressTickRecordsCompletionWhenDurationIsUnknown() = runTest {
+        mediaRepository.item = media(kind = MediaKind.VIDEO).copy(durationMs = null)
+        playerViewModel().also { runCurrent() }
+        engines.last.duration = 0L
+        engines.last.finished = true
+
+        advanceTimeBy(500)
+        runCurrent()
+
+        assertTrue(state().watched)
+        assertEquals(true, progressRepository.stored?.completed)
+        assertEquals(0L, progressRepository.stored?.durationMs)
+        releasePlayback()
+    }
+
+    @Test
+    fun markingWatchedWorksBeforePlaybackAndReopeningStartsFromTheBeginning() = runTest {
+        playerViewModel().also { runCurrent() }
+        viewModelOnAction(PlayerAction.MarkWatched)
+
+        assertEquals(true, progressRepository.stored?.completed)
+        assertTrue(state().watched)
+        releasePlayback()
+        playerViewModel().also { runCurrent() }
+        assertNull(state().resumePrompt)
+        assertEquals(0L, engines.last.preparedResumeMs)
+        assertTrue(state().watched)
+        releasePlayback()
+    }
+
+    @Test
     fun resumeDisabledStartsFromTheBeginning() = runTest {
         settings.settingsFlow.value = AppSettings(resumePlayback = false)
         progressRepository.stored = progress(positionMs = 42_000, durationMs = 100_000)
@@ -577,6 +618,8 @@ private class FakeProgressRepository : PlaybackProgressRepository {
     var stored: PlaybackProgress? = null
 
     override fun observe(key: MediaKey): Flow<PlaybackProgress?> = flowOf(stored)
+    override fun observeForChat(chatId: ChatId): Flow<List<PlaybackProgress>> =
+        flowOf(listOfNotNull(stored?.takeIf { it.chatId == chatId }))
     override fun observeRecent(limit: Int): Flow<List<PlaybackProgress>> = flowOf(emptyList())
     override suspend fun save(progress: PlaybackProgress) {
         stored = progress
@@ -647,6 +690,7 @@ private class FakeEngine : PlaybackEngine {
     var preparedFileId: Int? = null
     var preparedResumeMs: Long = 0
     var paused = false
+    var finished = false
     var position: Long = 0
     var duration: Long = 0
     var canSeek = true
@@ -658,7 +702,8 @@ private class FakeEngine : PlaybackEngine {
     var speedValue: Float = 1f
 
     override val platformPlayer: Any? = null
-    override val isPlaying: Boolean = true
+    override val isPlaying: Boolean get() = !finished
+    override val ended: Boolean get() = finished
     override val positionMs: Long get() = position
     override val durationMs: Long get() = duration
     override val isSeekable: Boolean get() = canSeek

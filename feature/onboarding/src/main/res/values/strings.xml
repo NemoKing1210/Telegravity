@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_qr_phone_pending">Phone sign-in is unavailable while Telegram is waiting for QR confirmation.</string>
-    <string name="onboarding_title">Welcome</string>
+    <string name="onboarding_title">Welcome to Telegravity</string>
     <string name="onboarding_privacy_title">Privacy first</string>
     <string name="onboarding_privacy_body">Telegravity is an unofficial client that uses the official Telegram API. It connects directly to Telegram. No analytics, no ads, no intermediary servers.</string>
     <string name="onboarding_sign_in_title">Sign in with Telegram</string>
@@ -41,7 +41,7 @@
     <string name="onboarding_qr_waiting">Waiting for confirmation…</string>
     <string name="onboarding_qr_unavailable">The sign-in code could not be drawn. Choose “Sign in with QR code” again.</string>
     <string name="onboarding_qr_content_description">Telegram sign-in QR code</string>
-    <string name="onboarding_qr_placeholder">Choose “Sign in with QR code” to generate a code on this device.</string>
+    <string name="onboarding_qr_placeholder">Preparing a sign-in code…</string>
     <string name="onboarding_qr_alternative">Can\'t scan? Sign in with your phone number instead, or set up a proxy first if Telegram is hard to reach.</string>
 
     <string name="onboarding_proxy_title">Proxy</string>
@@ -78,4 +78,5 @@
     <string name="onboarding_error_not_found">Not found.</string>
     <string name="onboarding_error_security">Secure storage is unavailable on this device.</string>
     <string name="onboarding_error_unknown">Something went wrong. Try again.</string>
+    <string name="onboarding_qr_expired">This sign-in code has expired.</string>
 </resources>

@@ -38,8 +38,12 @@ screenshots and result tables must not be committed.
       stay reachable while a QR code is waiting for confirmation.
 - [ ] Player controls retreat after a few seconds of uninterrupted playback, any remote press
       brings them back with focus on play/pause, and Back still leaves the player.
-- [ ] Down from the transport row reaches Favorite, Tracks, Speed and Aspect; each launcher
-      opens its panel, a choice applies immediately, and Back closes the panel before the player.
+- [ ] Left/Right moves between transport and secondary actions on one bottom row. On a
+      narrow layout or at large text scale, Playback options exposes available tools.
+- [ ] Selecting an audio, subtitle, speed or aspect choice returns focus to its launcher.
+      Back closes a panel before leaving the player.
+- [ ] Up from transport reaches the timeline when seeking is available and the title-bar Back
+      action otherwise. Time labels report elapsed and remaining for known duration.
 - [ ] Left/Right on the timeline adjusts the target, OK commits it, and Back cancels an
       uncommitted target instead of leaving the player. Media without a known duration shows no
       seek target.
@@ -52,6 +56,8 @@ screenshots and result tables must not be committed.
       progress is recorded either way.
 - [ ] Library tabs switch between Favorites and History with focus on the active tab, and each
       empty tab offers its own destination (Browse chats, Open Home).
+- [ ] Open a channel on Home with the D-pad and return with Back. Focus returns to the
+      channel even when recent media from that chat now appears above it.
 - [ ] Select a Library filter with the D-pad. Focus stays on the filter, and Back from a
       filtered entry restores the same tile. Load the final page of favorites and verify
       focus goes back to the selected filter.
@@ -66,6 +72,9 @@ screenshots and result tables must not be committed.
 - [ ] Long labels in English and Russian do not clip at 720p/1080p/4K.
 - [ ] Large system font setting keeps essential labels readable.
 - [ ] TalkBack announces every card and control with a meaningful label.
+- [ ] With TalkBack, focus the seek bar. Check that it announces elapsed and remaining time
+      and that changing its value moves playback. Check that a non-seekable stream offers
+      no seek action.
 - [ ] RTL layout direction keeps the rail, titles and cards on screen.
 - [ ] English and Russian plurals read correctly for 1, 2 and 5 items.
 
@@ -121,7 +130,16 @@ screenshots and result tables must not be committed.
 - [ ] Opening a chat clears its unread badge; opening a photo, a search result or a message
       detail alone never marks messages read.
 - [ ] Cache limit choices apply without a crash and trimmed media can be downloaded again.
-- [ ] Archived chats appear only in the Archive filter, and the main filters stay unaffected.
+- [ ] Archived chats are absent from the main list and appear in Archive or in Telegram folders
+      that include them.
+- [ ] Telegram folders appear in account order. Use the D-pad to select a folder, filter by
+      Channels or Unread, open a row and return to it with Back.
+- [ ] Find a chat by its title inside the selected folder. Close search with Back and verify the
+      full folder is visible again. On a long list, verify Load more remains available when the
+      first pages have no matches.
+- [ ] In a channel's Media tab, switch between All media, Video, Audio and Files with the D-pad.
+      Open a result and press Back to restore its filter and focus. Verify loading older
+      messages can populate a filter that was initially empty.
 - [ ] Accounts section: OK on another slot switches to it, adding a slot opens sign-in, removal
       asks for confirmation, and the last account cannot be removed.
 - [ ] Proxy modes connect/reconnect and display accurate errors.

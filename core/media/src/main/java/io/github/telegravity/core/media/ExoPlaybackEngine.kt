@@ -51,6 +51,9 @@ class ExoPlaybackEngine(
     override val isPlaying: Boolean
         get() = player.isPlaying
 
+    override val ended: Boolean
+        get() = player.playbackState == Player.STATE_ENDED
+
     override val positionMs: Long
         get() = player.currentPosition.coerceAtLeast(0L)
 

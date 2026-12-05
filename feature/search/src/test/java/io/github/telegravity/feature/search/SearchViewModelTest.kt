@@ -73,6 +73,50 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun ranksExactAndPrefixMatchesBeforeTitleSubstrings() = runTest {
+        chats.chats.value = listOf(
+            chat(1, "A News Channel"),
+            chat(2, "Newsletter"),
+            chat(3, "News")
+        )
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.onAction(SearchAction.QueryChanged("  NEWS "))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ChatId(3), ChatId(2), ChatId(1)), viewModel.state.value.results.map { it.id })
+    }
+
+    @Test
+    fun findsAllQueryWordsAcrossANameWithSpacingAndInEitherOrder() = runTest {
+        chats.chats.value = listOf(
+            chat(1, "Кино и музыка"),
+            chat(2, "Музыка"),
+            chat(3, "Музыка и кино")
+        )
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.onAction(SearchAction.QueryChanged("МУЗ   КИНО"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ChatId(1), ChatId(3)), viewModel.state.value.results.map { it.id })
+    }
+
+    @Test
+    fun preservesCaseInsensitiveMatchingForDottedI() = runTest {
+        chats.chats.value = listOf(chat(1, "İstanbul"))
+        val viewModel = viewModel()
+        collect(viewModel)
+
+        viewModel.onAction(SearchAction.QueryChanged("istanbul"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ChatId(1)), viewModel.state.value.results.map { it.id })
+    }
+
+    @Test
     fun searchingFlagIsSetWhileTheQueryIsDebounced() = runTest {
         chats.chats.value = listOf(chat(1, "Documentaries"))
         val viewModel = viewModel()

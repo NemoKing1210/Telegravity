@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_mark_watched">Mark as watched</string>
+    <string name="player_watched">Watched</string>
+    <string name="player_watched_save_failed">Could not save watched status</string>
     <string name="player_gallery_position">%1$d of %2$d</string>
     <string name="player_gallery_previous">Previous photo</string>
     <string name="player_gallery_next">Next photo</string>
+    <string name="player_gallery_controls_hint">OK · Hide controls</string>
+    <string name="player_gallery_hide_controls">Hide gallery controls</string>
+    <string name="player_gallery_show_controls">Show gallery controls</string>
     <string name="player_seek_timeline">Seek bar</string>
     <string name="player_back">Back</string>
     <string name="player_fallback_title">Playback</string>
@@ -13,7 +19,9 @@
     <string name="player_rewind">−10 s</string>
     <string name="player_forward">+10 s</string>
     <string name="player_buffering">Buffering…</string>
-    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_time">%1$s · −%2$s</string>
+    <string name="player_time_accessibility">Elapsed %1$s, remaining %2$s</string>
+    <string name="player_more_options">Playback options</string>
     <string name="player_retry">Try again</string>
     <string name="player_download_and_play">Download first, then play</string>
     <string name="player_error_playback">This media could not be played. Check the connection and try again.</string>

@@ -15,7 +15,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityChip
+import io.github.telegravity.core.designsystem.component.GravityPaginationAction
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
 @Composable
@@ -41,6 +43,7 @@ internal fun LibraryFilterBar(state: LibraryUiState, onAction: (LibraryAction) -
         LibraryFilter.forTab(state.tab).forEach { filter ->
             GravityChip(
                 label = stringResource(filter.labelRes()),
+                iconRes = filter.iconRes(),
                 selected = state.filter == filter,
                 onClick = { onAction(LibraryAction.SelectFilter(filter)) },
                 modifier = Modifier
@@ -49,11 +52,11 @@ internal fun LibraryFilterBar(state: LibraryUiState, onAction: (LibraryAction) -
             )
         }
         if (hasMore || pagingRequested) {
-            GravityChip(
+            GravityPaginationAction(
                 label = stringResource(
                     if (state.loadingFavorites) R.string.library_loading_more else R.string.library_load_more
                 ),
-                selected = false,
+                loading = state.loadingFavorites,
                 onClick = {
                     if (hasMore && !state.loadingFavorites) {
                         pagingRequested = true
@@ -74,4 +77,14 @@ private fun LibraryFilter.labelRes(): Int = when (this) {
     LibraryFilter.FILES -> R.string.library_filter_files
     LibraryFilter.IN_PROGRESS -> R.string.library_filter_in_progress
     LibraryFilter.COMPLETED -> R.string.library_filter_completed
+}
+
+private fun LibraryFilter.iconRes(): Int = when (this) {
+    LibraryFilter.ALL -> DsR.drawable.gravity_ic_library
+    LibraryFilter.VIDEO -> DsR.drawable.gravity_ic_video
+    LibraryFilter.PHOTO -> DsR.drawable.gravity_ic_photo
+    LibraryFilter.AUDIO -> DsR.drawable.gravity_ic_audio
+    LibraryFilter.FILES -> DsR.drawable.gravity_ic_document
+    LibraryFilter.IN_PROGRESS -> DsR.drawable.gravity_ic_play
+    LibraryFilter.COMPLETED -> DsR.drawable.gravity_ic_check
 }

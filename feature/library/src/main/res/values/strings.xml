@@ -3,6 +3,12 @@
     <string name="library_title">Library</string>
     <string name="library_favorites_title">Favorites</string>
     <string name="library_tab_history">History</string>
+    <string name="library_order_title">Sort history</string>
+    <string name="library_order_recent">Most recent</string>
+    <string name="library_order_in_progress">In progress first</string>
+    <string name="library_order_least_remaining">Least time left</string>
+    <string name="library_time_remaining">%1$s left</string>
+    <string name="library_resume_position">Stopped at %1$s</string>
     <string name="library_filter_all">All</string>
     <string name="library_filter_files">Files</string>
     <string name="library_filter_in_progress">In progress</string>

@@ -1,5 +1,10 @@
 package io.github.telegravity.app.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -12,6 +17,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import io.github.telegravity.app.AppVersion
+import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.isGravityMotionEnabled
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MessageId
@@ -38,10 +45,13 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
             MediaArtwork(MediaKey(it.id, ChatId(chatId), MessageId(messageId)), artworkViewModel)
         }
     }
+    val motion = isGravityMotionEnabled()
     NavHost(
         navController = navController,
         startDestination = TelegravityDestination.Home.route,
-        modifier = modifier
+        modifier = modifier,
+        enterTransition = { if (motion) fadeIn(tween(GravityDimens.motionStandardMs)) else EnterTransition.None },
+        exitTransition = { if (motion) fadeOut(tween(GravityDimens.motionStandardMs)) else ExitTransition.None }
     ) {
         composable(TelegravityDestination.Home.route) {
             HomeScreen(
@@ -49,6 +59,7 @@ fun TelegravityNavHost(navController: NavHostController, onSignedOut: () -> Unit
                     navController.navigate(PlayerRoute.route(chatId, messageId))
                 },
                 onBrowseChats = { navController.navigateToTopLevel(TelegravityDestination.Chats) },
+                onOpenChannel = { navController.navigate(ConversationRoute.route(it.value)) },
                 artwork = artwork
             )
         }

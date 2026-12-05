@@ -7,6 +7,7 @@ import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.AccountInfo
 import io.github.telegravity.core.model.AppError
+import io.github.telegravity.core.model.ChatFilter
 import io.github.telegravity.core.model.ChatId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -40,12 +41,12 @@ class AccountSwitchingTest {
     @Test
     fun switchingClearsThePreviousAccountsChatsAndHistory() = runBlocking {
         seedCaches(FIRST)
-        assertTrue("precondition: chats are cached", chats.chats.value.isNotEmpty())
+        assertTrue("precondition: chats are cached", chats.observe(ChatFilter.ALL).first().isNotEmpty())
 
         val switched = repository.switchTo(SECOND)
 
         assertEquals(Outcome.Success(Unit), switched)
-        assertTrue("chats must not survive a switch", chats.chats.value.isEmpty())
+        assertTrue("chats must not survive a switch", chats.observe(ChatFilter.ALL).first().isEmpty())
         assertTrue(
             "history must not survive a switch",
             messages.observe(ChatId(CHAT_ID)).first().isEmpty()
@@ -101,7 +102,7 @@ class AccountSwitchingTest {
         assertEquals(listOf(SECOND), slots.currentSlots)
         assertEquals(SECOND, slots.currentActive)
         assertEquals(SECOND, session.startedSlot)
-        assertTrue("the removed account's chats must be gone", chats.chats.value.isEmpty())
+        assertTrue("the removed account's chats must be gone", chats.observe(ChatFilter.ALL).first().isEmpty())
     }
 
     @Test

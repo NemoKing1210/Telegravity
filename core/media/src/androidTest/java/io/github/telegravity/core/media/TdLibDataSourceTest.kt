@@ -3,6 +3,7 @@ package io.github.telegravity.core.media
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.telegravity.core.telegram.file.TdFileAvailability
@@ -177,6 +178,7 @@ class TdLibDataSourceTest {
     @Test
     fun unavailableFileFailsOpenWithIoException() {
         val source = TdLibDataSource(FakeProvider(TdFileAvailability.Unavailable))
+        source.addTransferListener(DefaultBandwidthMeter.Builder(context).build())
         try {
             source.open(dataSpec(FILE_ID, position = 0, length = C.LENGTH_UNSET.toLong()))
             fail("Expected IOException for an unavailable TDLib file")
@@ -194,6 +196,25 @@ class TdLibDataSourceTest {
         source.open(dataSpec(FILE_ID, position = 0, length = C.LENGTH_UNSET.toLong()))
         source.close()
         assertEquals(C.RESULT_END_OF_INPUT, source.read(ByteArray(8), 0, 8))
+    }
+
+    @Test
+    fun theSameSourceCanReopenAtAnotherOffsetAfterClose() {
+        val bytes = ByteArray(16) { it.toByte() }
+        val path = writeFile(bytes)
+        val source = TdLibDataSource(FakeProvider(TdFileAvailability.Complete(path)))
+        source.addTransferListener(DefaultBandwidthMeter.Builder(context).build())
+        try {
+            source.open(dataSpec(FILE_ID, position = 0, length = 4))
+            assertArrayEquals(bytes.copyOfRange(0, 4), readAll(source))
+            source.close()
+
+            source.open(dataSpec(FILE_ID, position = 8, length = 3))
+            assertArrayEquals(bytes.copyOfRange(8, 11), readAll(source))
+        } finally {
+            source.close()
+            source.close()
+        }
     }
 
     private fun dataSpec(fileId: Int, position: Long, length: Long): DataSpec {

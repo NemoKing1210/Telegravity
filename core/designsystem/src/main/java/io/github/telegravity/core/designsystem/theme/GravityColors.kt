@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 enum class GravityThemeStyle(
     internal val background: Color,
@@ -14,12 +15,12 @@ enum class GravityThemeStyle(
     internal val divider: Color
 ) {
     CINEMA(
-        Color(0xFF08090C),
-        Color(0xFF12141A),
-        Color(0xFF1A1D26),
-        Color(0xFF232838),
-        Color(0xFF1C2438),
-        Color(0xFF2B3040)
+        Color(0xFF141B24),
+        Color(0xFF1A2530),
+        Color(0xFF22313E),
+        Color(0xFF293C4B),
+        Color(0xFF234052),
+        Color(0xFF30404E)
     ),
     BLACK(
         Color.Black,
@@ -40,7 +41,7 @@ enum class GravityThemeStyle(
 }
 
 enum class GravityAccent(val color: Color, internal val muted: Color, internal val focus: Color) {
-    BLUE(Color(0xFF7C9CFF), Color(0xFF3E4C7A), Color(0xFFBFD0FF)),
+    BLUE(Color(0xFF85CBF0), Color(0xFF315066), Color(0xFFDAF1FF)),
     VIOLET(Color(0xFFC5A8FF), Color(0xFF59467B), Color(0xFFE7D8FF)),
     MINT(Color(0xFF76DDB5), Color(0xFF305B4B), Color(0xFFB2F5D9)),
     AMBER(Color(0xFFFFC46B), Color(0xFF694D29), Color(0xFFFFE2AE)),
@@ -63,6 +64,10 @@ object GravityColors {
     val SurfaceElevated: Color
         @Composable @ReadOnlyComposable
         get() = LocalGravityThemeStyle.current.elevated
+
+    val HeaderSurface: Color
+        @Composable @ReadOnlyComposable
+        get() = lerp(Surface, Accent, 0.045f)
 
     val SurfacePressed: Color
         @Composable @ReadOnlyComposable

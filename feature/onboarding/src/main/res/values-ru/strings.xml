@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onboarding_qr_phone_pending">Вход по номеру недоступен, пока Telegram ожидает подтверждения QR-кода.</string>
-    <string name="onboarding_title">Добро пожаловать</string>
+    <string name="onboarding_title">Добро пожаловать в Telegravity</string>
     <string name="onboarding_privacy_title">Конфиденциальность прежде всего</string>
     <string name="onboarding_privacy_body">Telegravity — неофициальный клиент, который использует официальный API Telegram и подключается напрямую к Telegram. Без аналитики, рекламы и посредников.</string>
     <string name="onboarding_sign_in_title">Вход через Telegram</string>
@@ -39,7 +39,7 @@
     <string name="onboarding_qr_waiting">Ожидание подтверждения…</string>
     <string name="onboarding_qr_unavailable">Не удалось показать код входа. Выберите «Войти по QR-коду» ещё раз.</string>
     <string name="onboarding_qr_content_description">QR-код для входа в Telegram</string>
-    <string name="onboarding_qr_placeholder">Выберите «Войти по QR-коду», чтобы создать код на этом устройстве.</string>
+    <string name="onboarding_qr_placeholder">Подготовка кода для входа…</string>
     <string name="onboarding_qr_alternative">Не получается отсканировать? Войдите по номеру телефона или сначала настройте прокси, если Telegram недоступен.</string>
 
     <string name="onboarding_proxy_title">Прокси</string>
@@ -76,4 +76,5 @@
     <string name="onboarding_error_not_found">Не найдено.</string>
     <string name="onboarding_error_security">Безопасное хранилище недоступно на этом устройстве.</string>
     <string name="onboarding_error_unknown">Что-то пошло не так. Попробуйте снова.</string>
+    <string name="onboarding_qr_expired">Срок действия кода для входа истёк.</string>
 </resources>

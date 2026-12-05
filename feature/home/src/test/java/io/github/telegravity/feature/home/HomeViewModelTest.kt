@@ -1,6 +1,7 @@
 package io.github.telegravity.feature.home
 
 import io.github.telegravity.core.domain.ChatRepository
+import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AccountId
@@ -9,8 +10,11 @@ import io.github.telegravity.core.model.ChatFilter
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatKind
 import io.github.telegravity.core.model.ChatSummary
+import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
+import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
+import io.github.telegravity.core.model.MessageSummary
 import io.github.telegravity.core.model.PlaybackProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,12 +47,13 @@ class HomeViewModelTest {
 
     private val chats = FakeChatRepository()
     private val progress = FakeProgressRepository()
+    private val messages = FakeHomeMessages()
 
     @Test
     fun mapsRecentProgressToChatTitles() = runTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 50_000))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -60,13 +65,45 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun showsMainChannelsAndOnlyUnfinishedPlaybackOnHome() = runTest {
+        chats.chats.value = listOf(
+            chat(5, "Documentaries"),
+            chat(6, "Group").copy(kind = ChatKind.GROUP),
+            chat(7, "Archive").copy(isArchived = true)
+        )
+        progress.recent = listOf(
+            progress(chatId = 5, messageId = 9, position = 50_000),
+            progress(chatId = 5, messageId = 10, position = 95_000),
+            progress(chatId = 5, messageId = 11, position = 0)
+        )
+        val viewModel = HomeViewModel(chats, progress, messages)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertEquals(listOf(ChatId(5)), viewModel.state.value.channels.map { it.id })
+        assertEquals(listOf(9L), viewModel.state.value.continueWatching.map { it.messageId })
+    }
+
+    @Test
+    fun recentMediaExcludesResumeDuplicatesProtectedMediaAndUnlistedChats() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 50_000))
+        messages.recent.value = listOf(media(5, 9), media(5, 10), media(5, 11).copy(canBeSaved = false), media(6, 12))
+        val viewModel = HomeViewModel(chats, progress, messages)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertEquals(listOf(RecentHomeMedia(media(5, 10), "Documentaries")), viewModel.state.value.recentMedia)
+    }
+
+    @Test
     fun hidesProgressForChatsThatAreNotLoaded() = runTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         progress.recent = listOf(
             progress(chatId = 5, messageId = 9, position = 50_000),
             progress(chatId = 6, messageId = 10, position = 10_000)
         )
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -78,7 +115,7 @@ class HomeViewModelTest {
     fun mapsPositionDurationAndPercentForTheCard() = runTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 42_500))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -93,7 +130,7 @@ class HomeViewModelTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         progress.recent = listOf(progress(chatId = 5, messageId = 9, position = 50_000))
         chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -106,7 +143,7 @@ class HomeViewModelTest {
     @Test
     fun aRefreshFailureWithNoCachedContentBlocksTheScreen() = runTest {
         chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -117,7 +154,7 @@ class HomeViewModelTest {
     @Test
     fun refreshFailureIsReportedAndLoadingStops() = runTest {
         chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -128,7 +165,7 @@ class HomeViewModelTest {
     @Test
     fun dismissErrorClearsIt() = runTest {
         chats.refreshResult = Outcome.Failure(AppError.Network("offline"))
-        val viewModel = HomeViewModel(chats, progress)
+        val viewModel = HomeViewModel(chats, progress, messages)
         collect(viewModel)
         advanceUntilIdle()
 
@@ -155,6 +192,12 @@ class HomeViewModelTest {
         positionMs = position,
         durationMs = 100_000,
         updatedAtEpochMs = 0
+    )
+
+    private fun media(chatId: Long, messageId: Long) = MediaItem(
+        key = MediaKey(AccountId(1), ChatId(chatId), MessageId(messageId)),
+        kind = MediaKind.VIDEO,
+        fileName = "clip.mp4"
     )
 }
 
@@ -194,7 +237,22 @@ private class FakeProgressRepository : PlaybackProgressRepository {
     var recent: List<PlaybackProgress> = emptyList()
 
     override fun observe(key: MediaKey): Flow<PlaybackProgress?> = flowOf(null)
+    override fun observeForChat(chatId: ChatId): Flow<List<PlaybackProgress>> =
+        flowOf(recent.filter { it.chatId == chatId })
     override fun observeRecent(limit: Int): Flow<List<PlaybackProgress>> = flowOf(recent)
     override suspend fun save(progress: PlaybackProgress) = Unit
     override suspend fun clear(accountId: AccountId) = Unit
+}
+
+private class FakeHomeMessages : MessageRepository {
+    val recent = MutableStateFlow<List<MediaItem>>(emptyList())
+
+    override fun observeRecentCachedMedia(chatIds: Set<ChatId>, limit: Int): Flow<List<MediaItem>> = recent
+    override fun observeMessages(chatId: ChatId): Flow<List<MessageSummary>> = error("Unused")
+    override fun observeMedia(chatId: ChatId): Flow<List<MediaItem>> = error("Unused")
+    override suspend fun refresh(chatId: ChatId): Outcome<Unit> = error("Unused")
+    override suspend fun loadOlder(chatId: ChatId): Outcome<Boolean> = error("Unused")
+    override suspend fun markRead(chatId: ChatId, messageIds: List<MessageId>): Outcome<Unit> = error("Unused")
+    override suspend fun search(chatId: ChatId, query: String, mediaOnly: Boolean): Outcome<List<MessageSummary>> =
+        error("Unused")
 }

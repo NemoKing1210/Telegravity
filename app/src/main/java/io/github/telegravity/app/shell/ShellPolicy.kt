@@ -7,7 +7,7 @@ enum class ShellMode {
     /** The persistent navigation rail is visible beside the content. */
     RAIL,
 
-    /** The route owns the full content width; the rail is not composed or in semantics. */
+    /** The route owns the full content width and the rail is unavailable to focus. */
     FULL
 }
 

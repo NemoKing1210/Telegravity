@@ -1,7 +1,9 @@
 package io.github.telegravity.core.data.chat
 
 import io.github.telegravity.core.domain.Outcome
+import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.ChatId
+import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.telegram.json.TdJson
@@ -11,7 +13,9 @@ import io.github.telegravity.core.telegram.json.TdJson.long
 import io.github.telegravity.core.telegram.json.TdJson.obj
 import io.github.telegravity.core.telegram.json.TdJson.objects
 import io.github.telegravity.core.telegram.json.TdJson.type
+import io.github.telegravity.core.telegram.mapper.TdMessageMapper
 import io.github.telegravity.core.telegram.session.TelegramSession
+import java.util.PriorityQueue
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,7 +47,10 @@ class MessageStore @Inject constructor(
     private val session: TelegramSession
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val raw = MutableStateFlow<Map<ChatId, Map<Long, JsonObject>>>(emptyMap())
+    private val raw = MutableStateFlow(CachedHistory())
+    private val activeHistory = combine(raw, session.account) { history, account ->
+        history.forAccount(account?.id)
+    }
     private val protectedChats = MutableStateFlow<Set<ChatId>>(emptySet())
 
     init {
@@ -51,22 +59,30 @@ class MessageStore @Inject constructor(
 
     /** Drops every cached page; the ids belong to the account that is being stopped. */
     fun reset() {
-        raw.value = emptyMap()
+        raw.value = CachedHistory()
         protectedChats.value = emptySet()
     }
 
-    fun observe(chatId: ChatId): Flow<List<JsonObject>> = raw.map { chats ->
+    fun observe(chatId: ChatId): Flow<List<JsonObject>> = activeHistory.map { chats ->
         chats[chatId].orEmpty().values.sortedByDescending { it.long("id") ?: 0L }
     }
 
     fun observeMessage(chatId: ChatId, messageId: MessageId): Flow<JsonObject?> =
-        raw.map { it[chatId]?.get(messageId.value) }.distinctUntilChanged()
+        activeHistory.map { it[chatId]?.get(messageId.value) }.distinctUntilChanged()
 
     fun observePreviewAllowed(chatId: ChatId): Flow<Boolean> =
         protectedChats.map { chatId !in it }.distinctUntilChanged()
 
+    fun observeRecentCachedMedia(chatIds: Set<ChatId>, account: AccountId, limit: Int): Flow<List<MediaItem>> =
+        combine(raw, protectedChats) { history, protected ->
+            history.forAccount(account).filterKeys { it in chatIds && it !in protected }
+        }.distinctUntilChanged().map { chats ->
+            val candidates = chats.values.asSequence().flatMap { it.values.asSequence() }.filter(::isBrowsableMedia)
+            selectRecentMessages(candidates, limit).flatMap { TdMessageMapper.map(it, account)?.media.orEmpty() }
+        }.flowOn(Dispatchers.Default).distinctUntilChanged()
+
     fun observeSavableFavorites(keys: Set<MediaKey>): Flow<Set<MediaKey>> =
-        combine(raw, protectedChats) { chats, protected ->
+        combine(activeHistory, protectedChats) { chats, protected ->
             keys.filterTo(mutableSetOf()) { key ->
                 val message = chats[key.chatId]?.get(key.messageId.value)
                 key.chatId !in protected && message != null && message.boolean("can_be_saved") != false
@@ -76,7 +92,8 @@ class MessageStore @Inject constructor(
     suspend fun refresh(chatId: ChatId): Outcome<Unit> = fetch(chatId, fromMessageId = 0L)
 
     suspend fun loadOlder(chatId: ChatId): Outcome<Boolean> {
-        val current = raw.value[chatId].orEmpty()
+        val account = session.account.value?.id
+        val current = raw.value.forAccount(account)[chatId].orEmpty()
         if (current.isEmpty()) {
             val initial = refresh(chatId)
             return if (initial is Outcome.Failure) initial else Outcome.Success(false)
@@ -86,7 +103,7 @@ class MessageStore @Inject constructor(
         if (result is Outcome.Failure) {
             return result
         }
-        return Outcome.Success(raw.value[chatId].orEmpty().size > before)
+        return Outcome.Success(raw.value.forAccount(account)[chatId].orEmpty().size > before)
     }
 
     /**
@@ -119,7 +136,8 @@ class MessageStore @Inject constructor(
 
     /** Returns the cached message or asks TDLib for it, for media that is outside the page. */
     suspend fun findMessage(chatId: ChatId, messageId: MessageId, cacheResult: Boolean = true): JsonObject? {
-        raw.value[chatId]?.get(messageId.value)?.let { return it }
+        val account = session.account.value?.id
+        raw.value.forAccount(account)[chatId]?.get(messageId.value)?.let { return it }
         val message = when (
             val result = session.request(
                 TdJson.request("getMessage") {
@@ -131,7 +149,8 @@ class MessageStore @Inject constructor(
             is Outcome.Failure -> return null
             is Outcome.Success -> result.value
         }
-        if (cacheResult) store(chatId, listOf(message))
+        if (session.account.value?.id != account) return null
+        if (cacheResult) store(chatId, listOf(message), account)
         return message
     }
 
@@ -162,6 +181,7 @@ class MessageStore @Inject constructor(
     }
 
     private suspend fun fetch(chatId: ChatId, fromMessageId: Long): Outcome<Unit> {
+        val account = session.account.value?.id
         val page = when (
             val result = session.request(
                 TdJson.request("getChatHistory") {
@@ -176,18 +196,20 @@ class MessageStore @Inject constructor(
             is Outcome.Failure -> return result
             is Outcome.Success -> result.value
         }
-        store(chatId, page.objects("messages"))
+        store(chatId, page.objects("messages"), account)
         return Outcome.Success(Unit)
     }
 
-    private fun store(chatId: ChatId, messages: List<JsonObject>) {
+    private fun store(chatId: ChatId, messages: List<JsonObject>, account: AccountId?) {
         val mapped = messages.mapNotNull { message -> message.long("id")?.let { it to message } }.toMap()
         if (mapped.isEmpty()) {
             return
         }
-        raw.update { chats ->
+        raw.update { history ->
+            if (session.account.value?.id != account) return@update history
+            val chats = history.forAccount(account)
             val existing = chats[chatId].orEmpty()
-            chats + (chatId to (existing + mapped))
+            CachedHistory(account, chats + (chatId to (existing + mapped)))
         }
     }
 
@@ -211,21 +233,21 @@ class MessageStore @Inject constructor(
         val chatId = message?.long("chat_id") ?: return
         val id = message.long("id") ?: return
         val key = ChatId(chatId)
-        if (raw.value[key] == null) {
-            return
+        raw.update { history ->
+            val chat = history.forAccount(session.account.value?.id)[key] ?: return@update history
+            history.copy(chats = history.chats + (key to (chat + (id to message))))
         }
-        raw.update { chats -> chats + (key to (chats[key].orEmpty() + (id to message))) }
     }
 
     private fun updateContent(update: JsonObject) {
         val chatId = update.long("chat_id") ?: return
         val messageId = update.long("message_id") ?: return
         val content = update.obj("new_content") ?: return
-        raw.update { chats ->
-            val chat = chats[ChatId(chatId)] ?: return@update chats
-            val message = chat[messageId] ?: return@update chats
+        raw.update { history ->
+            val chat = history.forAccount(session.account.value?.id)[ChatId(chatId)] ?: return@update history
+            val message = chat[messageId] ?: return@update history
             val updated = JsonObject(message + ("content" to content))
-            chats + (ChatId(chatId) to (chat + (messageId to updated)))
+            history.copy(chats = history.chats + (ChatId(chatId) to (chat + (messageId to updated))))
         }
     }
 
@@ -237,9 +259,9 @@ class MessageStore @Inject constructor(
         if (ids.isEmpty()) {
             return
         }
-        raw.update { chats ->
-            val chat = chats[ChatId(chatId)] ?: return@update chats
-            chats + (ChatId(chatId) to (chat - ids))
+        raw.update { history ->
+            val chat = history.forAccount(session.account.value?.id)[ChatId(chatId)] ?: return@update history
+            history.copy(chats = history.chats + (ChatId(chatId) to (chat - ids)))
         }
     }
 
@@ -248,3 +270,42 @@ class MessageStore @Inject constructor(
         const val SEARCH_LIMIT = 50
     }
 }
+
+private data class CachedHistory(
+    val account: AccountId? = null,
+    val chats: Map<ChatId, Map<Long, JsonObject>> = emptyMap()
+) {
+    fun forAccount(active: AccountId?): Map<ChatId, Map<Long, JsonObject>> =
+        if (account == active) chats else emptyMap()
+}
+
+private fun isBrowsableMedia(message: JsonObject): Boolean {
+    val content = message.obj("content") ?: return false
+    return content.type() in browsableMediaTypes && message.boolean("can_be_saved") != false &&
+        content.boolean("is_secret") != true && content.boolean("has_spoiler") != true
+}
+
+private val recentMediaOrder = compareByDescending<JsonObject> { it.long("date") ?: 0L }
+    .thenByDescending { it.long("id") }
+
+private fun selectRecentMessages(candidates: Sequence<JsonObject>, limit: Int): List<JsonObject> {
+    if (limit <= 0) return emptyList()
+    val newest = PriorityQueue<JsonObject>(recentMediaOrder.reversed())
+    candidates.forEach { message ->
+        if (newest.size < limit) {
+            newest.add(message)
+        } else if (recentMediaOrder.compare(message, newest.peek()) < 0) {
+            newest.poll()
+            newest.add(message)
+        }
+    }
+    return newest.sortedWith(recentMediaOrder)
+}
+
+private val browsableMediaTypes = setOf(
+    "messagePhoto",
+    "messageVideo",
+    "messageAnimation",
+    "messageAudio",
+    "messageDocument"
+)

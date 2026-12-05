@@ -22,7 +22,6 @@ import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
-import io.github.telegravity.core.model.PlaybackProgress
 import io.github.telegravity.core.model.PlaybackProgressRules
 import io.github.telegravity.core.navigation.PlayerRoute
 import javax.inject.Inject
@@ -69,7 +68,9 @@ data class PlayerUiState(
     val scale: PlayerScale = PlayerScale.FIT,
     val speedOptions: List<Float> = PLAYER_SPEED_STEPS,
     val resumePrompt: ResumePrompt? = null,
-    val canSeek: Boolean = false
+    val canSeek: Boolean = false,
+    val watched: Boolean = false,
+    val watchStatusSaveFailed: Boolean = false
 ) {
     val hasTracks: Boolean
         get() = audioTracks.size > 1 || textTracks.isNotEmpty()
@@ -90,7 +91,7 @@ sealed interface PlayerAction {
     /** Commits the timeline's absolute target; the presentation layer owns the pending value. */
     data class SeekTo(val positionMs: Long) : PlayerAction
     data object Retry : PlayerAction
-    data object SaveProgress : PlayerAction
+    data object MarkWatched : PlayerAction
     data object ToggleFavorite : PlayerAction
     data object DownloadAndPlay : PlayerAction
     data object ToggleTracks : PlayerAction
@@ -145,8 +146,8 @@ class PlayerViewModel @Inject constructor(
     private var key: MediaKey? = null
     private var ticker: Job? = null
     private var favoriteWatcher: Job? = null
-    private var lastSavedAt = 0L
     private var fallbackRunning = false
+    private val progressWriter = PlayerProgressWriter(progressRepository, viewModelScope, _state) { key }
 
     /** The prompt is offered once per route; a retry after a failure resumes directly. */
     private var resumePromptHandled = false
@@ -175,7 +176,7 @@ class PlayerViewModel @Inject constructor(
                 resumePromptHandled = true
                 load()
             }
-            PlayerAction.SaveProgress -> viewModelScope.launch { save(force = true) }
+            PlayerAction.MarkWatched -> progressWriter.markWatched(engine)
             PlayerAction.ToggleFavorite -> toggleFavorite()
             PlayerAction.DownloadAndPlay -> downloadAndPlay()
             PlayerAction.ToggleTracks -> _state.update { it.copy(tracksVisible = !it.tracksVisible) }
@@ -191,8 +192,14 @@ class PlayerViewModel @Inject constructor(
 
     fun releasePlayback() {
         loadJob?.cancel()
+        progressWriter.saveNow(engine)
         stop()
         _state.update { it.copy(isPlaying = false, buffering = false) }
+    }
+
+    fun pausePlayback() {
+        engine?.pause()
+        progressWriter.saveNow(engine)
     }
 
     override fun onCleared() {
@@ -254,8 +261,9 @@ class PlayerViewModel @Inject constructor(
             fail(AppError.Unsupported("This media type cannot be played"))
             return
         }
+        val savedProgress = progressRepository.observe(mediaKey).first()
         val resume = if (settings.settings.first().resumePlayback) {
-            PlaybackProgressRules.resumePositionMs(progressRepository.observe(mediaKey).first())
+            PlaybackProgressRules.resumePositionMs(savedProgress)
         } else {
             0L
         }
@@ -270,7 +278,8 @@ class PlayerViewModel @Inject constructor(
                 positionMs = resume,
                 durationMs = item.durationMs ?: 0L,
                 fallbackAvailable = false,
-                resumePrompt = prompt
+                resumePrompt = prompt,
+                watched = savedProgress?.let(PlaybackProgressRules::isCompleted) == true
             )
         }
         created.prepare(fileId, resume)
@@ -329,13 +338,15 @@ class PlayerViewModel @Inject constructor(
         ticker = viewModelScope.launch {
             while (isActive) {
                 val current = engine ?: break
+                val playing = current.isPlaying
+                val justPaused = _state.value.isPlaying && !playing
                 val duration = current.durationMs.takeIf { it > 0L } ?: item.durationMs ?: 0L
                 _state.update { state ->
                     state.copy(
                         positionMs = current.positionMs,
                         durationMs = duration,
                         canSeek = current.isSeekable,
-                        isPlaying = current.isPlaying,
+                        isPlaying = playing,
                         buffering = current.buffering,
                         error = current.playbackError?.let {
                             AppError.Network(it, retryable = true)
@@ -345,8 +356,8 @@ class PlayerViewModel @Inject constructor(
                         textTracks = current.textTracks
                     )
                 }
-                if (current.isPlaying) {
-                    save(force = false)
+                if (playing || current.ended || justPaused) {
+                    progressWriter.saveTick(current, justPaused)
                 }
                 delay(TICK_MS)
             }
@@ -431,8 +442,12 @@ class PlayerViewModel @Inject constructor(
         val current = engine ?: return
         if (current.isPlaying) {
             current.pause()
-            viewModelScope.launch { save(force = true) }
+            progressWriter.saveNow(engine)
         } else {
+            if (current.ended) {
+                progressWriter.saveNow(engine)
+                current.seekTo(0L)
+            }
             current.play()
         }
     }
@@ -470,32 +485,6 @@ class PlayerViewModel @Inject constructor(
         engine?.setSpeed(speed)
     }
 
-    private suspend fun save(force: Boolean) {
-        val current = engine ?: return
-        val mediaKey = key ?: return
-        val duration = current.durationMs.takeIf { it > 0L } ?: _state.value.media?.durationMs ?: 0L
-        val position = current.positionMs
-        if (position <= 0L || duration <= 0L) {
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (!force && now - lastSavedAt < SAVE_INTERVAL_MS) {
-            return
-        }
-        lastSavedAt = now
-        val stored = if (PlaybackProgressRules.isCompleted(position, duration)) duration else position
-        progressRepository.save(
-            PlaybackProgress(
-                accountId = mediaKey.accountId,
-                chatId = mediaKey.chatId,
-                messageId = mediaKey.messageId,
-                positionMs = stored,
-                durationMs = duration,
-                updatedAtEpochMs = now
-            )
-        )
-    }
-
     private fun fail(error: AppError) {
         stop()
         _state.update { it.copy(loading = false, error = error) }
@@ -512,7 +501,6 @@ class PlayerViewModel @Inject constructor(
 
     private companion object {
         const val TICK_MS = 500L
-        const val SAVE_INTERVAL_MS = 5_000L
         const val FALLBACK_TIMEOUT_MS = 10 * 60_000L
         const val FILE_TIMEOUT_MS = 2 * 60_000L
         const val GALLERY_SELECTION = "gallerySelection"

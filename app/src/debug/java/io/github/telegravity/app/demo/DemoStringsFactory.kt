@@ -12,6 +12,8 @@ internal object DemoStringsFactory {
         privateTitle = context.getString(R.string.demo_private_title),
         mediaTitle = context.getString(R.string.demo_media_title),
         archiveTitle = context.getString(R.string.demo_archive_title),
+        watchFolder = context.getString(R.string.demo_watch_folder),
+        socialFolder = context.getString(R.string.demo_social_folder),
         channelMessages = listOf(
             context.getString(R.string.demo_channel_message_1),
             context.getString(R.string.demo_channel_message_2),

@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
@@ -29,20 +26,29 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.R as DsR
-import io.github.telegravity.core.designsystem.component.GravityChip
+import io.github.telegravity.core.designsystem.component.GravityBrowseGrid
+import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityMediaTile
+import io.github.telegravity.core.designsystem.component.GravityPageBody
+import io.github.telegravity.core.designsystem.component.GravityPageHeader
+import io.github.telegravity.core.designsystem.component.GravitySelect
+import io.github.telegravity.core.designsystem.component.GravitySelectOption
 import io.github.telegravity.core.designsystem.component.GravityStatePane
 import io.github.telegravity.core.designsystem.component.GravityStatusTone
+import io.github.telegravity.core.designsystem.component.GravityTab
+import io.github.telegravity.core.designsystem.component.GravityTabStrip
+import io.github.telegravity.core.designsystem.component.gravityItemMotion
 import io.github.telegravity.core.designsystem.component.rememberGravityFocusMemory
 import io.github.telegravity.core.designsystem.theme.GravityColors
-import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
+import io.github.telegravity.core.designsystem.theme.isGravityMotionEnabled
 import io.github.telegravity.core.model.MediaKind
 
 @Composable
@@ -79,63 +85,98 @@ fun LibraryContent(
     val metrics = currentGravityMetrics(railVisible = true)
     val entries = state.visibleEntries
     val tabState = rememberSaveableStateHolder()
+    val activeTabFocus = remember { FocusRequester() }
     var restoreOnEntry by remember { mutableStateOf(true) }
     val dispatch: (LibraryAction) -> Unit = { action ->
         if (action is LibraryAction.SelectTab || action is LibraryAction.SelectFilter) restoreOnEntry = false
         onAction(action)
     }
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = metrics.contentHorizontalPadding,
-                vertical = metrics.contentVerticalPadding
-            )
-    ) {
-        LibraryHeading(entries.size)
-        Spacer(Modifier.height(GravitySpacing.md))
-        LibraryTabs(tab = state.tab, onAction = dispatch)
-        if (state.tabEntries.isNotEmpty() || (state.tab == LibraryTab.FAVORITES && state.favoriteTotal > 0)) {
-            Spacer(Modifier.height(GravitySpacing.sm))
-            LibraryFilterBar(state, dispatch)
-        }
-        Spacer(Modifier.height(GravitySpacing.md))
-        if (state.error != null && state.hasContent) {
-            Text(
-                text = stringResource(R.string.library_cached_error),
-                modifier = Modifier.testTag("library_inline_error"),
-                style = MaterialTheme.typography.labelMedium,
-                color = GravityColors.Warning
-            )
-            Spacer(Modifier.height(GravitySpacing.sm))
-        }
-        if (entries.isNotEmpty()) {
-            tabState.SaveableStateProvider("${state.tab.name}_${state.filter.name}") {
-                EntryGrid(state.tab, entries, onOpenMedia, artwork, restoreOnEntry)
+    Column(modifier = modifier.fillMaxSize()) {
+        LibraryHeading(state, entries.size, dispatch)
+        GravityPageBody(metrics) {
+            Spacer(Modifier.height(GravitySpacing.md))
+            LibraryTabs(tab = state.tab, onAction = dispatch, activeTabFocus = activeTabFocus)
+            if (state.tabEntries.isNotEmpty() || (state.tab == LibraryTab.FAVORITES && state.favoriteTotal > 0)) {
+                Spacer(Modifier.height(GravitySpacing.sm))
+                LibraryFilterBar(state, dispatch)
             }
-        } else {
-            LibraryEmptyContent(state, dispatch, onBrowseChats, onOpenHome)
+            Spacer(Modifier.height(GravitySpacing.md))
+            if (state.error != null && state.hasContent) {
+                Text(
+                    text = stringResource(R.string.library_cached_error),
+                    modifier = Modifier.testTag("library_inline_error"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GravityColors.Warning
+                )
+                Spacer(Modifier.height(GravitySpacing.sm))
+            }
+            tabState.SaveableStateProvider("${state.tab.name}_${state.filter.name}") {
+                val focusMemory = rememberGravityFocusMemory()
+                if (entries.isNotEmpty()) {
+                    EntryGrid(state.tab, entries, onOpenMedia, artwork, restoreOnEntry, focusMemory)
+                } else {
+                    LaunchedEffect(Unit) {
+                        if (focusMemory.lostFocusedItem(emptyList())) {
+                            focusMemory.clear()
+                            activeTabFocus.requestFocus()
+                        }
+                    }
+                    LibraryEmptyContent(state, dispatch, onBrowseChats, onOpenHome)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun LibraryHeading(count: Int) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = stringResource(R.string.library_title),
-            modifier = Modifier.weight(1f).testTag("library_title"),
-            style = MaterialTheme.typography.displayLarge,
-            color = GravityColors.TextPrimary
-        )
-        if (count > 0) {
-            Text(
-                text = pluralStringResource(R.plurals.library_item_count, count, count),
-                style = MaterialTheme.typography.labelLarge,
-                color = GravityColors.TextSecondary
-            )
+private fun LibraryHeading(state: LibraryUiState, count: Int, onAction: (LibraryAction) -> Unit) {
+    val countLabel = if (count > 0) pluralStringResource(R.plurals.library_item_count, count, count) else null
+    val showOrder = state.tab == LibraryTab.HISTORY && state.history.isNotEmpty()
+    GravityPageHeader(
+        title = stringResource(R.string.library_title),
+        iconRes = DsR.drawable.gravity_ic_library,
+        titleModifier = Modifier.testTag("library_title"),
+        actions = if (countLabel != null || showOrder) {
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (countLabel != null) {
+                        Text(
+                            text = countLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GravityColors.TextSecondary
+                        )
+                    }
+                    if (showOrder) {
+                        HistoryOrderSelect(state.historyOrder) { onAction(LibraryAction.SelectHistoryOrder(it)) }
+                    }
+                }
+            }
+        } else {
+            null
         }
+    )
+}
+
+@Composable
+private fun HistoryOrderSelect(order: HistoryOrder, onSelect: (HistoryOrder) -> Unit) {
+    val options = HistoryOrder.entries.map { value ->
+        val label = when (value) {
+            HistoryOrder.RECENT -> R.string.library_order_recent
+            HistoryOrder.IN_PROGRESS_FIRST -> R.string.library_order_in_progress
+            HistoryOrder.LEAST_TIME_LEFT -> R.string.library_order_least_remaining
+        }
+        GravitySelectOption(value, stringResource(label), "library_order_${value.name.lowercase()}")
     }
+    GravitySelect(
+        label = stringResource(R.string.library_order_title),
+        selectedValue = order,
+        options = options,
+        onSelect = onSelect,
+        modifier = Modifier.widthIn(max = 210.dp).testTag("library_history_order")
+    )
 }
 
 @Composable
@@ -194,34 +235,25 @@ private fun LibraryEmptyContent(
 }
 
 @Composable
-private fun LibraryTabs(tab: LibraryTab, onAction: (LibraryAction) -> Unit) {
-    val favoritesFocus = remember { FocusRequester() }
-    val historyFocus = remember { FocusRequester() }
-    // Initial focus sits on the selected tab, so Up/Down has a documented origin.
-    LaunchedEffect(tab) {
-        runCatching {
-            if (tab == LibraryTab.FAVORITES) {
-                favoritesFocus.requestFocus()
-            } else {
-                historyFocus.requestFocus()
-            }
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
-        GravityChip(
+private fun LibraryTabs(tab: LibraryTab, onAction: (LibraryAction) -> Unit, activeTabFocus: FocusRequester) {
+    LaunchedEffect(tab) { activeTabFocus.requestFocus() }
+    GravityTabStrip {
+        GravityTab(
             label = stringResource(R.string.library_favorites_title),
+            iconRes = DsR.drawable.gravity_ic_favorite,
             selected = tab == LibraryTab.FAVORITES,
             onClick = { onAction(LibraryAction.SelectTab(LibraryTab.FAVORITES)) },
             modifier = Modifier
-                .focusRequester(favoritesFocus)
+                .then(if (tab == LibraryTab.FAVORITES) Modifier.focusRequester(activeTabFocus) else Modifier)
                 .testTag("library_tab_favorites")
         )
-        GravityChip(
+        GravityTab(
             label = stringResource(R.string.library_tab_history),
+            iconRes = DsR.drawable.gravity_ic_clock,
             selected = tab == LibraryTab.HISTORY,
             onClick = { onAction(LibraryAction.SelectTab(LibraryTab.HISTORY)) },
             modifier = Modifier
-                .focusRequester(historyFocus)
+                .then(if (tab == LibraryTab.HISTORY) Modifier.focusRequester(activeTabFocus) else Modifier)
                 .testTag("library_tab_history")
         )
     }
@@ -237,59 +269,84 @@ private fun EntryGrid(
     entries: List<LibraryEntry>,
     onOpenMedia: (Long, Long) -> Unit,
     artwork: @Composable (Long, Long) -> Unit,
-    restoreOnEntry: Boolean
+    restoreOnEntry: Boolean,
+    focusMemory: GravityFocusMemory
 ) {
-    val metrics = currentGravityMetrics(railVisible = true)
+    val motion = isGravityMotionEnabled()
     val gridState = rememberLazyGridState()
-    val focusMemory = rememberGravityFocusMemory()
     val keys = entries.map { it.focusKey() }
     var focusRequested by remember(tab) { mutableStateOf(false) }
 
     LaunchedEffect(tab, keys) {
-        if (!focusRequested) {
+        val lostFocus = focusMemory.lostFocusedItem(keys)
+        if (!focusRequested || lostFocus) {
             focusRequested = true
             // Entry focus belongs to the tab row; the grid only takes it back for a tile the user
             // had already focused, such as after returning from the viewer.
-            if (restoreOnEntry && focusMemory.key != null) {
+            if ((restoreOnEntry || lostFocus) && focusMemory.key != null) {
                 focusMemory.restore(gridState, keys)
             }
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(metrics.mediaColumns),
+    GravityBrowseGrid(
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("library_grid"),
-        verticalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
-        horizontalArrangement = Arrangement.spacedBy(GravityDimens.cardGutter),
         contentPadding = PaddingValues(bottom = GravitySpacing.lg)
     ) {
         itemsIndexed(items = entries, key = { _, entry -> entry.focusKey() }) { index, entry ->
-            GravityMediaTile(
-                artwork = { artwork(entry.chatId, entry.messageId) },
-                title = entry.title,
+            val key = entry.focusKey()
+            LibraryMediaTile(
+                tab = tab,
+                entry = entry,
+                artwork = artwork,
                 onClick = { onOpenMedia(entry.chatId, entry.messageId) },
-                modifier = Modifier
-                    .then(focusMemory.focused(entry.focusKey(), index))
-                    .testTag("library_item_${entry.messageId}"),
-                supportingText = entry.sourceTitle ?: entry.kind?.let { mediaKindLabel(it) },
-                badge = entry.durationMs?.let { DateUtils.formatElapsedTime(it / 1000L) },
-                iconRes = entry.kind?.iconRes() ?: DsR.drawable.gravity_ic_clock,
-                progress = if (tab == LibraryTab.HISTORY) {
-                    entry.progressPercent?.let { it / 100f }
-                } else {
-                    null
-                },
-                progressLabel = when {
-                    tab != LibraryTab.HISTORY -> null
-                    entry.completed -> stringResource(R.string.library_completed)
-                    else -> entry.progressPercent?.let { stringResource(R.string.library_progress, it) }
-                }
+                modifier = gravityItemMotion(motion).then(focusMemory.focused(key, index))
             )
         }
     }
+}
+
+@Composable
+private fun LibraryMediaTile(
+    tab: LibraryTab,
+    entry: LibraryEntry,
+    artwork: @Composable (Long, Long) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    val history = tab == LibraryTab.HISTORY
+    GravityMediaTile(
+        artwork = { artwork(entry.chatId, entry.messageId) },
+        title = entry.title,
+        onClick = onClick,
+        modifier = modifier.testTag("library_item_${entry.messageId}"),
+        supportingText = entry.sourceTitle ?: entry.kind?.let { mediaKindLabel(it) },
+        badge = if (history && entry.completed) {
+            stringResource(R.string.library_completed)
+        } else {
+            entry.durationMs?.let { DateUtils.formatElapsedTime(it / 1000L) }
+        },
+        iconRes = entry.kind?.iconRes() ?: DsR.drawable.gravity_ic_clock,
+        progress = entry.progressPercent?.let { it / 100f }.takeIf { history },
+        progressLabel = if (history && !entry.completed) historyProgressLabel(entry) else null
+    )
+}
+
+@Composable
+private fun historyProgressLabel(entry: LibraryEntry): String? = when {
+    entry.remainingMs != null -> stringResource(
+        R.string.library_time_remaining,
+        DateUtils.formatElapsedTime((entry.remainingMs / 1000).coerceAtLeast(1))
+    )
+    entry.progressPercent != null -> stringResource(R.string.library_progress, entry.progressPercent)
+    entry.resumePositionMs != null -> stringResource(
+        R.string.library_resume_position,
+        DateUtils.formatElapsedTime(entry.resumePositionMs / 1000)
+    )
+    else -> null
 }
 
 private fun LibraryEntry.focusKey(): String = "$chatId/$messageId"

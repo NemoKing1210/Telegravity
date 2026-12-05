@@ -5,6 +5,7 @@ import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.ChatFilter
+import io.github.telegravity.core.model.ChatFolders
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatSummary
 import io.github.telegravity.core.model.MediaItem
@@ -14,8 +15,12 @@ import io.github.telegravity.core.telegram.mapper.TdMessageMapper
 import io.github.telegravity.core.telegram.session.TelegramSession
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -24,11 +29,19 @@ class ChatRepositoryImpl @Inject constructor(
 ) : ChatRepository {
     override fun observeChats(filter: ChatFilter): Flow<List<ChatSummary>> = store.observe(filter)
 
-    override fun observeChat(id: ChatId): Flow<ChatSummary?> = store.chats.map { it[id] }
+    override fun observeChat(id: ChatId): Flow<ChatSummary?> = store.observeChat(id)
 
-    override suspend fun refresh(filter: ChatFilter): Outcome<Unit> = store.refresh()
+    override suspend fun refresh(filter: ChatFilter): Outcome<Unit> = store.refresh(filter)
 
-    override suspend fun loadMore(filter: ChatFilter): Outcome<Boolean> = store.loadMore()
+    override suspend fun loadMore(filter: ChatFilter): Outcome<Boolean> = store.loadMore(filter)
+
+    override fun observeFolders(): Flow<ChatFolders> = store.observeFolders()
+
+    override fun observeFolder(id: Long): Flow<List<ChatSummary>> = store.observeFolder(id)
+
+    override suspend fun refreshFolder(id: Long): Outcome<Unit> = store.refreshFolder(id)
+
+    override suspend fun loadMoreInFolder(id: Long): Outcome<Boolean> = store.loadMoreInFolder(id)
 }
 
 @Singleton
@@ -45,6 +58,16 @@ class MessageRepositoryImpl @Inject constructor(
 
     override fun observeMedia(chatId: ChatId): Flow<List<MediaItem>> =
         observeMessages(chatId).map { messages -> messages.flatMap { it.media } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeRecentCachedMedia(chatIds: Set<ChatId>, limit: Int): Flow<List<MediaItem>> =
+        accountId.distinctUntilChanged().flatMapLatest { account ->
+            if (account == AccountId.Unknown || chatIds.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                store.observeRecentCachedMedia(chatIds, account, limit)
+            }
+        }
 
     override suspend fun refresh(chatId: ChatId): Outcome<Unit> = store.refresh(chatId)
 

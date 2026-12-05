@@ -4,6 +4,8 @@ import io.github.telegravity.core.domain.ChatRepository
 import io.github.telegravity.core.domain.Outcome
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.ChatFilter
+import io.github.telegravity.core.model.ChatFolder
+import io.github.telegravity.core.model.ChatFolders
 import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.ChatKind
 import io.github.telegravity.core.model.ChatSummary
@@ -49,6 +51,121 @@ class ChatsViewModelTest {
         assertFalse(state.loading)
         assertEquals(1, repository.refreshCalls)
         assertEquals(ChatFilter.ALL, repository.lastFilter)
+    }
+
+    @Test
+    fun folderFiltersAndTitleSearchStayWithinTheSelectedFolder() = runTest {
+        val repository = FakeChatRepository()
+        repository.folders.value = ChatFolders(listOf(ChatFolder(3, "Watch")))
+        repository.chats.value = listOf(chat(1, "News from outside"))
+        repository.folderChats.value = listOf(
+            chat(2, "Morning News").copy(isArchived = true, unreadCount = 1),
+            chat(3, "Evening News"),
+            chat(4, "News Chat").copy(kind = ChatKind.GROUP, unreadCount = 2),
+            chat(5, "Sports").copy(isMarkedUnread = true)
+        )
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(ChatsAction.SelectFolder(3))
+        viewModel.onAction(ChatsAction.SelectFilter(ChatFilter.CHANNELS))
+        viewModel.onAction(ChatsAction.ToggleUnread)
+        viewModel.onAction(ChatsAction.QueryChanged("  NEWS "))
+        advanceUntilIdle()
+
+        assertEquals(3L, viewModel.state.value.folderId)
+        assertEquals(listOf(ChatId(2)), viewModel.state.value.chats.map { it.id })
+        assertEquals(listOf(3L), repository.refreshedFolders)
+
+        repository.folders.value = ChatFolders()
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.folderId)
+        assertTrue(viewModel.state.value.chats.isEmpty())
+    }
+
+    @Test
+    fun resettingQueryUnreadAndTypeKeepsTheFolderWithoutFetchingItAgain() = runTest {
+        val repository = FakeChatRepository().apply {
+            folders.value = ChatFolders(listOf(ChatFolder(3, "Watch")))
+            folderChats.value = listOf(chat(1, "News"), chat(2, "Music").copy(kind = ChatKind.GROUP))
+        }
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(ChatsAction.SelectFolder(3))
+        viewModel.onAction(ChatsAction.SelectFilter(ChatFilter.CHANNELS))
+        viewModel.onAction(ChatsAction.ToggleUnread)
+        viewModel.onAction(ChatsAction.QueryChanged("Unmatched name"))
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.hasRefinements)
+        assertTrue(viewModel.state.value.chats.isEmpty())
+
+        viewModel.onAction(ChatsAction.ResetFilters)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.hasRefinements)
+        assertEquals(3L, state.folderId)
+        assertEquals(listOf(ChatId(1), ChatId(2)), state.chats.map { it.id })
+        assertEquals(listOf(3L), repository.refreshedFolders)
+    }
+
+    @Test
+    fun resettingArchiveFiltersKeepsTheArchiveSelected() = runTest {
+        val repository = FakeChatRepository()
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(ChatsAction.SelectArchive)
+        viewModel.onAction(ChatsAction.ToggleUnread)
+        advanceUntilIdle()
+        viewModel.onAction(ChatsAction.ResetFilters)
+        advanceUntilIdle()
+
+        assertEquals(ChatFilter.ARCHIVED, viewModel.state.value.filter)
+        assertFalse(viewModel.state.value.hasRefinements)
+    }
+
+    @Test
+    fun emptyFolderFilterAllowsLoadingAnotherPage() = runTest {
+        val repository = FakeChatRepository().apply {
+            folders.value = ChatFolders(listOf(ChatFolder(3, "Watch")))
+        }
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+        viewModel.onAction(ChatsAction.SelectFolder(3))
+        viewModel.onAction(ChatsAction.QueryChanged("l"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.showLoadMore)
+        viewModel.onAction(ChatsAction.LoadMore)
+        advanceUntilIdle()
+        assertEquals(listOf(3L), repository.pagedFolders)
+    }
+
+    @Test
+    fun searchingChecksMorePagesWithoutLeavingTheFolder() = runTest {
+        val later = chat(7, "Late News")
+        val repository = FakeChatRepository().apply {
+            folders.value = ChatFolders(listOf(ChatFolder(3, "Watch")))
+            folderChats.value = listOf(chat(2, "Sports"))
+            nextFolderPage = listOf(later)
+        }
+        val viewModel = ChatsViewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(ChatsAction.SelectFolder(3))
+        viewModel.onAction(ChatsAction.QueryChanged("news"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(later), viewModel.state.value.chats)
+        assertEquals(listOf(3L, 3L), repository.pagedFolders)
+        assertTrue(viewModel.state.value.endReached)
     }
 
     @Test
@@ -181,6 +298,11 @@ class MainDispatcherRule(
 
 private class FakeChatRepository : ChatRepository {
     val chats = MutableStateFlow<List<ChatSummary>>(emptyList())
+    val folders = MutableStateFlow(ChatFolders())
+    val folderChats = MutableStateFlow<List<ChatSummary>>(emptyList())
+    var nextFolderPage: List<ChatSummary>? = null
+    val refreshedFolders = mutableListOf<Long>()
+    val pagedFolders = mutableListOf<Long>()
     var refreshResult: Outcome<Unit> = Outcome.Success(Unit)
     var loadMoreResult: Outcome<Boolean> = Outcome.Success(true)
     var refreshCalls = 0
@@ -205,6 +327,25 @@ private class FakeChatRepository : ChatRepository {
     override suspend fun loadMore(filter: ChatFilter): Outcome<Boolean> {
         loadMoreCalls++
         lastFilter = filter
+        return loadMoreResult
+    }
+
+    override fun observeFolders(): Flow<ChatFolders> = folders
+
+    override fun observeFolder(id: Long): Flow<List<ChatSummary>> = folderChats
+
+    override suspend fun refreshFolder(id: Long): Outcome<Unit> {
+        refreshedFolders += id
+        return refreshResult
+    }
+
+    override suspend fun loadMoreInFolder(id: Long): Outcome<Boolean> {
+        pagedFolders += id
+        nextFolderPage?.let { page ->
+            folderChats.value += page
+            nextFolderPage = emptyList()
+            return Outcome.Success(page.isNotEmpty())
+        }
         return loadMoreResult
     }
 }

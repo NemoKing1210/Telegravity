@@ -1,12 +1,15 @@
 package io.github.telegravity.core.domain
 
 import io.github.telegravity.core.model.AccountId
+import io.github.telegravity.core.model.ChatId
 import io.github.telegravity.core.model.FileDownload
 import io.github.telegravity.core.model.MediaItem
 import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.PlaybackProgress
+import io.github.telegravity.core.model.PlaybackProgressRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 interface MediaRepository {
     fun observeDownload(key: MediaKey): Flow<FileDownload>
@@ -27,7 +30,12 @@ interface MediaRepository {
 
 interface PlaybackProgressRepository {
     fun observe(key: MediaKey): Flow<PlaybackProgress?>
+    fun observeForChat(chatId: ChatId): Flow<List<PlaybackProgress>>
     fun observeRecent(limit: Int): Flow<List<PlaybackProgress>>
+    fun observeResumable(chatIds: Set<ChatId>, limit: Int): Flow<List<PlaybackProgress>> =
+        observeRecent(limit).map { entries ->
+            entries.filter { it.chatId in chatIds && PlaybackProgressRules.resumePositionMs(it) > 0L }.take(limit)
+        }
 
     suspend fun save(progress: PlaybackProgress)
     suspend fun clear(accountId: AccountId)

@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="player_mark_watched">Отметить просмотренным</string>
+    <string name="player_watched">Просмотрено</string>
+    <string name="player_watched_save_failed">Не удалось сохранить отметку</string>
     <string name="player_gallery_position">%1$d из %2$d</string>
     <string name="player_gallery_previous">Предыдущее фото</string>
     <string name="player_gallery_next">Следующее фото</string>
+    <string name="player_gallery_controls_hint">OK · Скрыть панель</string>
+    <string name="player_gallery_hide_controls">Скрыть панель галереи</string>
+    <string name="player_gallery_show_controls">Показать панель галереи</string>
     <string name="player_seek_timeline">Шкала перемотки</string>
     <string name="player_back">Назад</string>
     <string name="player_fallback_title">Воспроизведение</string>
@@ -13,7 +19,9 @@
     <string name="player_rewind">−10 с</string>
     <string name="player_forward">+10 с</string>
     <string name="player_buffering">Буферизация…</string>
-    <string name="player_time">%1$s / %2$s</string>
+    <string name="player_time">%1$s · −%2$s</string>
+    <string name="player_time_accessibility">Прошло %1$s, осталось %2$s</string>
+    <string name="player_more_options">Параметры воспроизведения</string>
     <string name="player_retry">Повторить</string>
     <string name="player_download_and_play">Скачать, затем воспроизвести</string>
     <string name="player_error_playback">Не удалось воспроизвести медиа. Проверьте соединение и повторите попытку.</string>

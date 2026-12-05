@@ -1,18 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_title">Главная</string>
+    <string name="home_recent_title">Недавние медиа</string>
+    <string name="home_channels_title">Каналы</string>
+    <plurals name="home_unread">
+        <item quantity="one">%1$d непрочитанное</item>
+        <item quantity="few">%1$d непрочитанных</item>
+        <item quantity="many">%1$d непрочитанных</item>
+        <item quantity="other">%1$d непрочитанных</item>
+    </plurals>
     <string name="home_continue_title">Продолжить просмотр</string>
     <string name="home_progress">Просмотрено %1$d%%</string>
     <string name="home_position_time">%1$s / %2$s</string>
     <string name="home_loading">Загрузка библиотеки…</string>
     <string name="home_refreshing">Обновление…</string>
     <string name="home_error">Не удалось загрузить главный экран.</string>
-    <string name="home_error_cached">Не удалось обновить. Показан сохранённый прогресс.</string>
+    <string name="home_error_cached">Не удалось обновить. Показаны доступные записи.</string>
     <string name="home_retry">Повторить</string>
     <string name="home_empty_title">Пока нечего продолжать</string>
     <string name="home_empty_body">Откройте чат и запустите видео. Прогресс появится здесь.</string>
     <string name="home_browse_chats">Перейти в чаты</string>
-    <string name="home_browse_chats_hint">Найдите каналы и видео в своих чатах.</string>
     <string name="home_play">Смотреть</string>
+    <string name="home_open_media">Открыть медиа</string>
+    <string name="home_resume_media">Продолжить</string>
     <string name="home_media_video">Видео</string>
 </resources>

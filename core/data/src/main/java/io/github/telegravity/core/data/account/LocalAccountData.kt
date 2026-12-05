@@ -1,7 +1,7 @@
 package io.github.telegravity.core.data.account
 
 import io.github.telegravity.core.database.dao.FavoriteDao
-import io.github.telegravity.core.database.dao.PlaybackProgressDao
+import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AccountId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,11 +19,11 @@ interface LocalAccountData {
 
 @Singleton
 class RoomLocalAccountData @Inject constructor(
-    private val playback: PlaybackProgressDao,
+    private val playback: PlaybackProgressRepository,
     private val favorites: FavoriteDao
 ) : LocalAccountData {
     override suspend fun clear(accountId: AccountId) = withContext(Dispatchers.IO) {
-        playback.clearAccount(accountId.value)
+        playback.clear(accountId)
         favorites.clearAccount(accountId.value)
     }
 }

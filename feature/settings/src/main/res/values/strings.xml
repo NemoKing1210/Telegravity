@@ -14,7 +14,7 @@
     <string name="settings_accent_rose">Rose</string>
     <string name="settings_appearance_scale">Interface scale</string>
     <string name="settings_scale_percent">%1$d%%</string>
-    <string name="settings_appearance_focus_animation">Focus animation</string>
+    <string name="settings_appearance_focus_animation">Interface animations</string>
     <string name="settings_appearance_focus_on">On</string>
     <string name="settings_appearance_focus_off">Off</string>
     <string name="settings_appearance_reset">Reset appearance</string>
@@ -76,8 +76,7 @@
     <string name="settings_language_russian" translatable="false">Русский</string>
     <string name="settings_playback_title">Playback</string>
     <string name="settings_playback_resume_hint">Continue videos and audio from where you stopped. Turning this off starts every item from the beginning; saved progress is kept.</string>
-    <string name="settings_playback_on">Resume playback</string>
-    <string name="settings_playback_off">Start from the beginning</string>
+    <string name="settings_playback_resume">Resume playback</string>
     <string name="settings_accounts_title">Accounts</string>
     <string name="settings_accounts_hint">Each account keeps its own Telegram session and downloads on this device. Choosing an account switches to it immediately.</string>
     <string name="settings_accounts_slot">Account %1$s</string>

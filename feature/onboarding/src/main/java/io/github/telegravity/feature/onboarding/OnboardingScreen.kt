@@ -2,21 +2,30 @@ package io.github.telegravity.feature.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +34,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
@@ -34,9 +46,8 @@ import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityCard
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
-import io.github.telegravity.core.designsystem.theme.GravityMetrics
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
-import io.github.telegravity.core.designsystem.theme.GravityWindowSize
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.AuthState
@@ -60,6 +71,7 @@ fun OnboardingScreen(
 fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> Unit, modifier: Modifier = Modifier) {
     val metrics = currentGravityMetrics(railVisible = false)
     val surface = onboardingSurface(state.authState, state.pane)
+    val scroll = key(surface) { rememberScrollState() }
     val canReturnToWelcome =
         surface == OnboardingSurface.PHONE || surface == OnboardingSurface.PROXY || surface == OnboardingSurface.QR
     BackHandler(enabled = canReturnToWelcome) {
@@ -68,7 +80,9 @@ fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .background(GravityColors.Background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(scroll)
             .padding(
                 horizontal = metrics.contentHorizontalPadding,
                 vertical = metrics.contentVerticalPadding
@@ -82,14 +96,15 @@ fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> 
             OnboardingSurface.PHONE -> PhonePane(state, onAction)
             OnboardingSurface.PROXY -> ProxyPane(state, onAction)
             OnboardingSurface.QR -> QrPane(
-                link = (state.authState as? AuthState.WaitQrConfirmation)?.link,
+                qr = state.authState as? AuthState.WaitQrConfirmation,
                 requestInProgress = state.busy,
+                language = state.language,
                 onAction = onAction,
-                metrics = metrics
+                modifier = Modifier.align(Alignment.CenterHorizontally)
             )
-            OnboardingSurface.WELCOME -> WelcomePane(state, onAction, metrics)
+            OnboardingSurface.WELCOME -> WelcomePane(state, onAction, Modifier.align(Alignment.CenterHorizontally))
         }
-        if (state.busy) {
+        if (state.busy && surface != OnboardingSurface.QR) {
             Text(
                 text = stringResource(R.string.onboarding_loading),
                 style = MaterialTheme.typography.bodyLarge,
@@ -106,29 +121,55 @@ fun OnboardingContent(state: OnboardingUiState, onAction: (OnboardingAction) -> 
 }
 
 /**
- * Welcome: title, privacy summary and the actions in a fixed reading order on the leading side,
- * QR instructions on the trailing side when there is room. QR holds the initial focus so a new
- * user is one OK away from the recommended path.
+ * Welcome keeps the remote actions in one column and places the privacy summary beside them
+ * when there is enough room to read both.
  */
 @Composable
-private fun WelcomePane(state: OnboardingUiState, onAction: (OnboardingAction) -> Unit, metrics: GravityMetrics) {
-    if (metrics.windowSize == GravityWindowSize.COMPACT) {
-        Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)) {
-            WelcomeLeading(state, onAction)
-            QrInstructions()
+private fun WelcomePane(state: OnboardingUiState, onAction: (OnboardingAction) -> Unit, modifier: Modifier) {
+    BoxWithConstraints(modifier.widthIn(max = 880.dp).fillMaxWidth()) {
+        if (maxWidth < 560.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)) {
+                WelcomeLeading(state, onAction)
+                WelcomePrivacy()
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(GravitySpacing.lg)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+                ) {
+                    WelcomeLeading(state, onAction)
+                }
+                WelcomePrivacy(Modifier.width(220.dp))
+            }
         }
-        return
     }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GravitySpacing.xl)) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
-        ) {
-            WelcomeLeading(state, onAction)
-        }
-        Column(modifier = Modifier.width(onboardingPaneWidth)) {
-            QrInstructions()
-        }
+}
+
+@Composable
+private fun WelcomePrivacy(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().testTag("onboarding_privacy_panel")
+            .onboardingPanel().padding(GravitySpacing.md),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
+    ) {
+        Icon(
+            painter = painterResource(DsR.drawable.gravity_ic_privacy),
+            contentDescription = null,
+            tint = GravityColors.Accent,
+            modifier = Modifier.size(28.dp)
+        )
+        Text(
+            text = stringResource(R.string.onboarding_privacy_title),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = GravityColors.TextPrimary
+        )
+        Text(
+            text = stringResource(R.string.onboarding_privacy_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = GravityColors.TextSecondary
+        )
     }
 }
 
@@ -137,19 +178,9 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
     val qrFocus = rememberInitialFocus()
     Text(
         text = stringResource(R.string.onboarding_title),
-        modifier = Modifier.testTag("onboarding_title"),
-        style = MaterialTheme.typography.displayLarge,
+        modifier = Modifier.testTag("onboarding_title").semantics { heading() },
+        style = MaterialTheme.typography.displayMedium,
         color = GravityColors.TextPrimary
-    )
-    Text(
-        text = stringResource(R.string.onboarding_privacy_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = GravityColors.TextPrimary
-    )
-    Text(
-        text = stringResource(R.string.onboarding_privacy_body),
-        style = MaterialTheme.typography.bodyLarge,
-        color = GravityColors.TextSecondary
     )
     Text(
         text = stringResource(R.string.onboarding_sign_in_body),
@@ -166,7 +197,9 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
             label = stringResource(R.string.onboarding_sign_in_qr),
             onClick = { onAction(OnboardingAction.OpenQr) },
             enabled = !state.busy,
+            primary = true,
             modifier = Modifier
+                .fillMaxWidth()
                 .focusRequester(qrFocus)
                 .testTag("onboarding_sign_in_qr")
         )
@@ -175,7 +208,7 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
             label = stringResource(R.string.onboarding_sign_in_phone),
             onClick = { onAction(OnboardingAction.OpenPhone) },
             enabled = !state.busy && state.authState !is AuthState.WaitQrConfirmation,
-            modifier = Modifier.testTag("onboarding_sign_in_phone")
+            modifier = Modifier.fillMaxWidth().testTag("onboarding_sign_in_phone")
         )
         if (state.authState is AuthState.WaitQrConfirmation) {
             Text(
@@ -189,12 +222,17 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
             label = stringResource(R.string.onboarding_proxy),
             onClick = { onAction(OnboardingAction.OpenProxy) },
             enabled = !state.busy,
-            modifier = Modifier.testTag("onboarding_open_proxy")
+            modifier = Modifier.fillMaxWidth().testTag("onboarding_open_proxy")
         )
     }
     OnboardingLanguageRow(language = state.language, onAction = onAction)
     OtherAccounts(state, onAction)
 }
+
+@Composable
+internal fun Modifier.onboardingPanel(): Modifier = this
+    .background(GravityColors.Surface, GravityShapes.navigation)
+    .border(1.dp, GravityColors.Divider, GravityShapes.navigation)
 
 /** A labeled welcome action: an icon that stays decorative beside text the remote can read. */
 @Composable
@@ -203,17 +241,36 @@ internal fun ActionCard(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    primary: Boolean = false
 ) {
-    GravityCard(onClick = { if (enabled) onClick() }, modifier = modifier, enabled = enabled) {
-        Row(modifier = Modifier.padding(vertical = GravitySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = if (enabled) GravityColors.Accent else GravityColors.TextDisabled,
-                modifier = Modifier.width(GravityDimens.iconSize)
-            )
-            Spacer(Modifier.width(GravityDimens.iconLabelSpacing))
+    val emphasized = primary && enabled
+    GravityCard(
+        onClick = { if (enabled) onClick() },
+        modifier = modifier,
+        enabled = enabled,
+        background = if (emphasized) GravityColors.SelectedSurface else GravityColors.Surface,
+        outline = if (emphasized) GravityColors.Accent else GravityColors.Divider
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (emphasized) {
+                    Box(Modifier.size(32.dp).background(GravityColors.Accent, GravityShapes.filter))
+                }
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = when {
+                        emphasized -> GravityColors.Background
+                        enabled -> GravityColors.Accent
+                        else -> GravityColors.TextDisabled
+                    },
+                    modifier = Modifier.size(GravityDimens.iconSize)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,

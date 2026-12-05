@@ -3,6 +3,7 @@ package io.github.telegravity.app.navigation
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.telegravity.app.R
+import io.github.telegravity.core.designsystem.R as DsR
 
 /**
  * Top-level destinations. Routes are stable, lowercase and never contain credentials or
@@ -20,19 +21,19 @@ sealed interface TelegravityDestination {
     data object Home : TelegravityDestination {
         override val route: String = "home"
         override val labelRes: Int = R.string.destination_home
-        override val iconRes: Int = R.drawable.ic_nav_home
+        override val iconRes: Int = DsR.drawable.gravity_ic_home
     }
 
     data object Chats : TelegravityDestination {
         override val route: String = "chats"
         override val labelRes: Int = R.string.destination_chats
-        override val iconRes: Int = R.drawable.ic_nav_chats
+        override val iconRes: Int = DsR.drawable.gravity_ic_chats
     }
 
     data object Library : TelegravityDestination {
         override val route: String = "library"
         override val labelRes: Int = R.string.destination_library
-        override val iconRes: Int = R.drawable.ic_nav_library
+        override val iconRes: Int = DsR.drawable.gravity_ic_library
     }
 
     data object Search : TelegravityDestination {
@@ -44,13 +45,13 @@ sealed interface TelegravityDestination {
     data object Settings : TelegravityDestination {
         override val route: String = "settings"
         override val labelRes: Int = R.string.destination_settings
-        override val iconRes: Int = R.drawable.ic_nav_settings
+        override val iconRes: Int = DsR.drawable.gravity_ic_settings
     }
 
     data object Onboarding : TelegravityDestination {
         override val route: String = "onboarding"
         override val labelRes: Int = R.string.destination_home
-        override val iconRes: Int = R.drawable.ic_nav_home
+        override val iconRes: Int = DsR.drawable.gravity_ic_home
     }
 
     companion object {

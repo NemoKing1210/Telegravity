@@ -10,6 +10,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -26,6 +29,7 @@ import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.model.MessageSummary
+import io.github.telegravity.core.model.PlaybackProgress
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +48,72 @@ class ConversationScreenTest {
 
         composeRule.onNodeWithTag("conversation_media_grid").assertIsDisplayed()
         composeRule.onNodeWithTag("media_grid_2_0").assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun videoWatchStatusUpdatesInPlaceAndKeepsTheTileFocused() {
+        val video = mediaMessage(2).media.single()
+        val progress = PlaybackProgress(video.key.accountId, video.key.chatId, video.key.messageId, 45_000, 90_000, 1)
+        val state = mutableStateOf(
+            initialState.copy(tab = ConversationTab.MEDIA, videoProgress = mapOf(video.key to progress))
+        )
+        val opened = mutableListOf<MediaKey>()
+        composeRule.setContent {
+            ConversationContent(state.value, {}, {}, { opened += it })
+        }
+        leaveTouchMode()
+        val tile = composeRule.onNodeWithTag("media_grid_2_0")
+        tile.assertTextContains("50% watched")
+        tile.performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.runOnIdle {
+            state.value = state.value.copy(videoProgress = mapOf(video.key to progress.copy(completed = true)))
+        }
+        tile.assertIsFocused().assertTextContains("Watched")
+        tile.performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.runOnIdle { assertEquals(listOf(video.key), opened) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun dpadFiltersAudioAndOpensItsRow() {
+        val opened = mutableListOf<MediaKey>()
+        val audio = mediaMessage(3, MediaKind.AUDIO)
+        val file = mediaMessage(4, MediaKind.DOCUMENT)
+        setContent(
+            initial = initialState.copy(tab = ConversationTab.MEDIA, messages = initialState.messages + audio + file),
+            onOpenMedia = { opened += it }
+        )
+        leaveTouchMode()
+        val videoFilter = composeRule.onNodeWithTag("conversation_media_filter_video")
+        val audioFilter = composeRule.onNodeWithTag("conversation_media_filter_audio")
+        videoFilter.performSemanticsAction(SemanticsActions.RequestFocus)
+        videoFilter.performKeyInput { pressKey(Key.DirectionRight) }
+        audioFilter.assertIsFocused()
+        audioFilter.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithTag("media_grid_2_0").assertDoesNotExist()
+        audioFilter.performKeyInput { pressKey(Key.DirectionDown) }
+        val row = composeRule.onNodeWithTag("media_grid_3_0").assertIsFocused()
+        row.performKeyInput { pressKey(Key.DirectionUp) }
+        audioFilter.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        row.performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(listOf(audio.media.single().key), opened)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun pagingFromAnEmptyFilesFilterFocusesTheLoadedFile() {
+        setContent(
+            initial = initialState.copy(tab = ConversationTab.MEDIA, mediaFilter = ConversationMediaFilter.FILES),
+            olderMedia = mediaMessage(4, MediaKind.DOCUMENT)
+        )
+        leaveTouchMode()
+        val more = composeRule.onNodeWithTag("conversation_media_load_older")
+        more.performSemanticsAction(SemanticsActions.RequestFocus)
+        more.performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithTag("media_grid_4_0").assertIsFocused()
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -75,7 +145,7 @@ class ConversationScreenTest {
     fun pagingFromAnEmptyGalleryMovesFocusToTheFirstPhoto() {
         setContent(
             initial = initialState.copy(tab = ConversationTab.PHOTOS),
-            olderPhoto = mediaMessage(3, MediaKind.PHOTO)
+            olderMedia = mediaMessage(3, MediaKind.PHOTO)
         )
         leaveTouchMode()
         val more = composeRule.onNodeWithTag("conversation_media_load_older")
@@ -140,10 +210,9 @@ class ConversationScreenTest {
         setContent()
 
         composeRule.onNodeWithTag("conversation_search_toggle").performClick()
-        composeRule.onNodeWithTag("conversation_search_media_filter").assertIsDisplayed()
-        composeRule.onNodeWithTag("conversation_search_media_filter").performClick()
-
-        composeRule.onNodeWithTag("conversation_search_media_filter").assertIsDisplayed()
+        val filter = composeRule.onNodeWithTag("conversation_search_media_filter")
+        filter.assertIsOff().performClick()
+        filter.assertIsOn()
     }
 
     @Test
@@ -259,7 +328,7 @@ class ConversationScreenTest {
     private fun setContent(
         initial: ConversationUiState = initialState,
         onOpenMedia: (MediaKey) -> Unit = {},
-        olderPhoto: MessageSummary? = null,
+        olderMedia: MessageSummary? = null,
         onBack: () -> Unit = {}
     ) {
         composeRule.setContent {
@@ -267,8 +336,8 @@ class ConversationScreenTest {
             ConversationContent(
                 state = state,
                 onAction = { action ->
-                    state = if (action == ConversationAction.LoadOlder && olderPhoto != null) {
-                        state.copy(messages = state.messages + olderPhoto)
+                    state = if (action == ConversationAction.LoadOlder && olderMedia != null) {
+                        state.copy(messages = state.messages + olderMedia)
                     } else {
                         reduce(state, action)
                     }
@@ -284,6 +353,7 @@ class ConversationScreenTest {
             tab = action.tab,
             selectedMessageId = null
         )
+        is ConversationAction.SelectMediaFilter -> state.copy(mediaFilter = action.filter)
         is ConversationAction.SelectMessage -> state.copy(selectedMessageId = action.messageId)
         ConversationAction.CloseDetails -> state.copy(selectedMessageId = null)
         ConversationAction.OpenSearch -> state.copy(searchActive = true, selectedMessageId = null)

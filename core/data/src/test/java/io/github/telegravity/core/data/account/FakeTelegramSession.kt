@@ -7,7 +7,9 @@ import io.github.telegravity.core.model.AuthState
 import io.github.telegravity.core.model.ConnectionState
 import io.github.telegravity.core.model.ProxyConfig
 import io.github.telegravity.core.telegram.file.TdFileState
+import io.github.telegravity.core.telegram.json.TdJson.int
 import io.github.telegravity.core.telegram.json.TdJson.long
+import io.github.telegravity.core.telegram.json.TdJson.obj
 import io.github.telegravity.core.telegram.json.TdJson.type
 import io.github.telegravity.core.telegram.session.TelegramSession
 import kotlinx.coroutines.channels.BufferOverflow
@@ -21,9 +23,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 /**
  * Test double for the session seam. It records which slot was started, lets a test fail the
@@ -65,6 +69,9 @@ class FakeTelegramSession : TelegramSession {
     /** Chat ids returned for the main and archive lists. */
     var mainChatIds: List<Long> = listOf(42L)
     var archiveChatIds: List<Long> = emptyList()
+    val folderChatIds = mutableMapOf<Int, List<Long>>()
+    val pendingFolderChats = mutableMapOf<Int, List<Long>>()
+    var folderState: JsonObject = buildJsonObject {}
     var history: JsonObject = HISTORY
 
     /** Every request the stores sent, in order, for shape assertions. */
@@ -121,7 +128,8 @@ class FakeTelegramSession : TelegramSession {
         requests += request
         return when (request.type()) {
             "getChats" -> Outcome.Success(chatsPage(request))
-            "loadChats" -> Outcome.Success(buildJsonObject {})
+            "getCurrentState" -> Outcome.Success(folderState)
+            "loadChats" -> loadChats(request)
             "getChat" -> request.long("chat_id")?.let { id -> Outcome.Success(chat(id)) }
                 ?: Outcome.Failure(AppError.InvalidInput("getChat without chat_id"))
             "getChatHistory" -> Outcome.Success(history)
@@ -130,22 +138,69 @@ class FakeTelegramSession : TelegramSession {
         }
     }
 
+    private suspend fun loadChats(request: JsonObject): Outcome<JsonObject> {
+        val list = request.obj("chat_list")
+        if (list?.type() != "chatListFolder") return Outcome.Success(buildJsonObject {})
+        val folder = requireNotNull(list.int("chat_folder_id"))
+        val next = pendingFolderChats.remove(folder) ?: return Outcome.Failure(AppError.NotFound("End of list"))
+        folderChatIds[folder] = folderChatIds[folder].orEmpty() + next
+        next.forEach { id ->
+            emit(
+                buildJsonObject {
+                    put("@type", "updateNewChat")
+                    put("chat", chat(id))
+                }
+            )
+        }
+        return Outcome.Success(buildJsonObject {})
+    }
+
     private fun chatsPage(request: JsonObject): JsonObject {
         val list = request["chat_list"]?.jsonObject?.get("@type")?.jsonPrimitive?.content
-        val ids = if (list == "chatListArchive") archiveChatIds else mainChatIds
+        val ids = when (list) {
+            "chatListArchive" -> archiveChatIds
+            "chatListFolder" -> folderChatIds[request.obj("chat_list")?.int("chat_folder_id")].orEmpty()
+            else -> mainChatIds
+        }
+        val limit = request.int("limit") ?: ids.size
         return Json.parseToJsonElement(
-            """{"@type":"chats","chat_ids":[${ids.joinToString(",")}]}"""
+            """{"@type":"chats","chat_ids":[${ids.take(limit).joinToString(",")}]}"""
         ).jsonObject
     }
 
     private fun chat(id: Long): JsonObject {
         val archived = id in archiveChatIds
         val list = if (archived) "chatListArchive" else "chatListMain"
-        return Json.parseToJsonElement(
-            """{"@type":"chat","id":$id,"title":"Chat $id",""" +
-                """"type":{"@type":"chatTypePrivate"},""" +
-                """"chat_lists":[{"@type":"$list"}]}"""
-        ).jsonObject
+        val mainOrArchive = buildJsonObject { put("@type", list) }
+        return buildJsonObject {
+            put("@type", "chat")
+            put("id", id)
+            put("title", "Chat $id")
+            put("type", buildJsonObject { put("@type", "chatTypePrivate") })
+            put("chat_lists", buildJsonArray { if (id in mainChatIds || archived) add(mainOrArchive) })
+            put(
+                "positions",
+                buildJsonArray {
+                    if (id in mainChatIds || archived) add(position(mainOrArchive, id))
+                    folderChatIds.forEach { (folder, ids) ->
+                        val index = ids.indexOf(id)
+                        if (index >= 0) {
+                            val chatList = buildJsonObject {
+                                put("@type", "chatListFolder")
+                                put("chat_folder_id", folder)
+                            }
+                            add(position(chatList, Long.MAX_VALUE - index))
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    private fun position(list: JsonObject, order: Long): JsonObject = buildJsonObject {
+        put("@type", "chatPosition")
+        put("list", list)
+        put("order", order.toString())
     }
 
     override suspend fun requestQrCode(): Outcome<Unit> = Outcome.Success(Unit)

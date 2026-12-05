@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -48,16 +49,20 @@ class SearchViewModel @Inject constructor(
 
     @OptIn(FlowPreview::class)
     val state: StateFlow<SearchUiState> = combine(
-        query.debounce(DEBOUNCE_MS).map { it.trim() }.onStart { emit("") },
+        query.map(::normalizeTitle)
+            .distinctUntilChanged { previous, next -> previous.equals(next, ignoreCase = true) }
+            .debounce(DEBOUNCE_MS)
+            .onStart { emit("") },
         chats.observeChats(),
         query
     ) { debounced, allChats, raw ->
-        val trimmed = raw.trim()
-        val pending = trimmed.length >= MIN_QUERY_LENGTH && trimmed != debounced
+        val normalized = normalizeTitle(raw)
+        val sameQuery = normalized.equals(debounced, ignoreCase = true)
+        val pending = normalized.length >= MIN_QUERY_LENGTH && !sameQuery
         SearchUiState(
             query = raw,
             // A pending query never keeps the previous query's rows selectable.
-            results = if (trimmed == debounced) resultsFor(debounced, allChats) else emptyList(),
+            results = if (sameQuery) resultsFor(debounced, allChats) else emptyList(),
             searching = pending
         )
     }.stateIn(
@@ -77,11 +82,28 @@ class SearchViewModel @Inject constructor(
         if (debounced.length < MIN_QUERY_LENGTH) {
             return emptyList()
         }
-        return allChats
-            .filter { it.title.contains(debounced, ignoreCase = true) }
-            .sortedBy { it.title.lowercase() }
+        val words = debounced.split(' ')
+        return allChats.asSequence()
+            .mapNotNull { chat ->
+                val title = normalizeTitle(chat.title)
+                val rank = when {
+                    title.equals(debounced, ignoreCase = true) -> MatchRank.EXACT
+                    title.startsWith(debounced, ignoreCase = true) -> MatchRank.PREFIX
+                    title.contains(debounced, ignoreCase = true) -> MatchRank.PHRASE
+                    words.all { title.contains(it, ignoreCase = true) } -> MatchRank.WORDS
+                    else -> return@mapNotNull null
+                }
+                TitleMatch(chat, title.lowercase(), rank)
+            }
+            .sortedWith(compareBy<TitleMatch> { it.rank }.thenBy { it.title }.thenBy { it.chat.id.value })
             .take(RESULT_LIMIT)
+            .map(TitleMatch::chat)
+            .toList()
     }
+
+    private enum class MatchRank { EXACT, PREFIX, PHRASE, WORDS }
+
+    private data class TitleMatch(val chat: ChatSummary, val title: String, val rank: MatchRank)
 
     private companion object {
         const val DEBOUNCE_MS = 300L
@@ -91,3 +113,7 @@ class SearchViewModel @Inject constructor(
 }
 
 internal const val MIN_QUERY_LENGTH = 2
+
+private val titleSpacing = Regex("[\\p{Z}\\s]+")
+
+private fun normalizeTitle(title: String): String = title.replace(titleSpacing, " ").trim()

@@ -8,6 +8,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -49,7 +51,8 @@ internal fun CodePane(state: OnboardingUiState, onAction: (OnboardingAction) -> 
     val fieldFocus = rememberInitialFocus()
     Text(
         text = stringResource(R.string.onboarding_code_title),
-        style = MaterialTheme.typography.displayMedium,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineLarge,
         color = GravityColors.TextPrimary
     )
     Text(
@@ -77,7 +80,8 @@ internal fun PasswordPane(state: OnboardingUiState, onAction: (OnboardingAction)
     val fieldFocus = rememberInitialFocus()
     Text(
         text = stringResource(R.string.onboarding_password_title),
-        style = MaterialTheme.typography.displayMedium,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineLarge,
         color = GravityColors.TextPrimary
     )
     Text(
@@ -112,7 +116,8 @@ internal fun RegisterPane(state: OnboardingUiState, onAction: (OnboardingAction)
     val fieldFocus = rememberInitialFocus()
     Text(
         text = stringResource(R.string.onboarding_register_title),
-        style = MaterialTheme.typography.displayMedium,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineLarge,
         color = GravityColors.TextPrimary
     )
     GravityTextField(
@@ -148,7 +153,8 @@ internal fun PaneHeader(title: String, onBack: () -> Unit) {
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.displayMedium,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineLarge,
             color = GravityColors.TextPrimary
         )
     }

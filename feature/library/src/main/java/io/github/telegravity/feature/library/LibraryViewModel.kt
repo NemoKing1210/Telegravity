@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 
 enum class LibraryTab { FAVORITES, HISTORY }
 
+enum class HistoryOrder { RECENT, IN_PROGRESS_FIRST, LEAST_TIME_LEFT }
+
 data class LibraryEntry(
     val chatId: Long,
     val messageId: Long,
@@ -41,7 +43,9 @@ data class LibraryEntry(
     val kind: MediaKind? = null,
     val durationMs: Long? = null,
     val sourceTitle: String? = null,
-    val completed: Boolean = false
+    val completed: Boolean = false,
+    val remainingMs: Long? = null,
+    val resumePositionMs: Long? = null
 )
 
 data class LibraryUiState(
@@ -53,7 +57,8 @@ data class LibraryUiState(
     val filter: LibraryFilter = LibraryFilter.ALL,
     val favoriteTotal: Int = 0,
     val favoriteScanned: Int = 0,
-    val loadingFavorites: Boolean = false
+    val loadingFavorites: Boolean = false,
+    val historyOrder: HistoryOrder = HistoryOrder.RECENT
 ) {
     val hasContent: Boolean
         get() = favorites.isNotEmpty() || history.isNotEmpty()
@@ -69,7 +74,17 @@ data class LibraryUiState(
         }
 
     val visibleEntries: List<LibraryEntry>
-        get() = if (filter == LibraryFilter.ALL) tabEntries else tabEntries.filter(filter::matches)
+        get() {
+            val entries = if (filter == LibraryFilter.ALL) tabEntries else tabEntries.filter(filter::matches)
+            if (tab != LibraryTab.HISTORY) return entries
+            return when (historyOrder) {
+                HistoryOrder.RECENT -> entries
+                HistoryOrder.IN_PROGRESS_FIRST -> entries.sortedBy(LibraryEntry::completed)
+                HistoryOrder.LEAST_TIME_LEFT -> entries.sortedWith(
+                    compareBy<LibraryEntry> { it.completed }.thenBy { it.remainingMs ?: Long.MAX_VALUE }
+                )
+            }
+        }
 
     val hasMoreFavorites: Boolean
         get() = favoriteScanned < favoriteTotal
@@ -81,6 +96,7 @@ sealed interface LibraryAction {
     data object LoadMoreFavorites : LibraryAction
     data class SelectFilter(val filter: LibraryFilter) : LibraryAction
     data class SelectTab(val tab: LibraryTab) : LibraryAction
+    data class SelectHistoryOrder(val order: HistoryOrder) : LibraryAction
 }
 
 @HiltViewModel
@@ -102,13 +118,18 @@ class LibraryViewModel @Inject constructor(
         val titles = chatList.associate { it.id.value to it.title }
         recent.filter { it.accountId == account?.id }.mapNotNull { item ->
             val title = titles[item.chatId.value] ?: return@mapNotNull null
+            val duration = item.durationMs.takeIf { it > 0 }
+            val completed = PlaybackProgressRules.isCompleted(item)
+            val position = PlaybackProgressRules.resumePositionMs(item).takeIf { it > 0 }
             LibraryEntry(
                 chatId = item.chatId.value,
                 messageId = item.messageId.value,
                 title = title,
-                progressPercent = (item.fraction * 100).roundToInt(),
-                durationMs = item.durationMs.takeIf { it > 0 },
-                completed = PlaybackProgressRules.isCompleted(item.positionMs, item.durationMs)
+                progressPercent = (item.fraction * 100).roundToInt().takeIf { duration != null || completed },
+                durationMs = duration,
+                completed = completed,
+                remainingMs = position?.let { duration?.minus(it) }?.takeIf { it > 0 },
+                resumePositionMs = position
             )
         }
     }
@@ -163,7 +184,8 @@ class LibraryViewModel @Inject constructor(
             filter = localState.filters[localState.tab] ?: LibraryFilter.ALL,
             favoriteTotal = page.total,
             favoriteScanned = page.scanned,
-            loadingFavorites = page.initialLoading || page.scanned < minOf(page.total, localState.favoriteWindow.limit)
+            loadingFavorites = page.initialLoading || page.scanned < minOf(page.total, localState.favoriteWindow.limit),
+            historyOrder = localState.historyOrder
         )
     }.stateIn(
         scope = viewModelScope,
@@ -181,6 +203,7 @@ class LibraryViewModel @Inject constructor(
             LibraryAction.DismissError -> local.update { it.copy(error = null) }
             LibraryAction.LoadMoreFavorites -> loadMoreFavorites()
             is LibraryAction.SelectTab -> local.update { it.copy(tab = action.tab) }
+            is LibraryAction.SelectHistoryOrder -> local.update { it.copy(historyOrder = action.order) }
             is LibraryAction.SelectFilter -> local.update {
                 if (action.filter in LibraryFilter.forTab(it.tab)) {
                     it.copy(filters = it.filters + (it.tab to action.filter))
@@ -246,7 +269,8 @@ class LibraryViewModel @Inject constructor(
         val tab: LibraryTab = LibraryTab.FAVORITES,
         val error: AppError? = null,
         val filters: Map<LibraryTab, LibraryFilter> = emptyMap(),
-        val favoriteWindow: FavoriteWindow = FavoriteWindow()
+        val favoriteWindow: FavoriteWindow = FavoriteWindow(),
+        val historyOrder: HistoryOrder = HistoryOrder.RECENT
     )
 
     private data class FavoriteWindow(val limit: Int = FAVORITE_PAGE_SIZE, val refresh: Int = 0)

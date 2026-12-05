@@ -16,6 +16,8 @@ internal data class DemoStrings(
     val privateTitle: String,
     val mediaTitle: String,
     val archiveTitle: String,
+    val watchFolder: String,
+    val socialFolder: String,
     val channelMessages: List<String>,
     val groupMessages: List<String>,
     val privateMessages: List<String>,
@@ -47,17 +49,47 @@ internal class DemoContent(
     private val clock: () -> Long = { System.currentTimeMillis() / 1000L }
 ) {
     private val chats: Map<Long, DemoChat> = buildChats()
+    private val folders = listOf(
+        DemoFolder(WATCH_FOLDER_ID, strings.watchFolder, listOf(MEDIA_ID, CHANNEL_ID)),
+        DemoFolder(SOCIAL_FOLDER_ID, strings.socialFolder, listOf(GROUP_ID, PRIVATE_ID, ARCHIVE_ID))
+    )
 
     fun mainChatIds(): List<Long> = chats.values.filter { MAIN_LIST in it.listTypes }.map { it.id }
 
     fun archiveChatIds(): List<Long> = chats.values.filter { ARCHIVE_LIST in it.listTypes }.map { it.id }
 
-    fun chatsPage(listType: String): JsonObject {
-        val ids = if (listType == ARCHIVE_LIST) archiveChatIds() else mainChatIds()
+    fun chatsPage(listType: String, folderId: Int?): JsonObject {
+        val ids = when (listType) {
+            ARCHIVE_LIST -> archiveChatIds()
+            FOLDER_LIST -> folders.firstOrNull { it.id == folderId }?.ids.orEmpty()
+            else -> mainChatIds()
+        }
         return buildJsonObject {
             put("@type", "chats")
             put("chat_ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
         }
+    }
+
+    fun stateSnapshot(): JsonObject = buildJsonObject {
+        put("@type", "updates")
+        put(
+            "updates",
+            buildJsonArray {
+                add(
+                    buildJsonObject {
+                        put("@type", "updateChatFolders")
+                        put("main_chat_list_position", 0)
+                        put("chat_folders", buildJsonArray { folders.forEach { add(it.toJson()) } })
+                    }
+                )
+            }
+        )
+    }
+
+    private fun DemoFolder.toJson(): JsonObject = buildJsonObject {
+        put("@type", "chatFolderInfo")
+        put("id", id)
+        put("name", buildJsonObject { put("text", formattedText(title)) })
     }
 
     fun chat(chatId: Long): JsonObject? = chats[chatId]?.let(::chatJson)
@@ -105,13 +137,39 @@ internal class DemoContent(
         put("title", chat.title)
         put("unread_count", chat.unreadCount)
         put("type", chat.type)
+        val orders = chatOrders(chat)
+        put("chat_lists", buildJsonArray { orders.keys.forEach { add(it) } })
         put(
-            "chat_lists",
+            "positions",
             buildJsonArray {
-                chat.listTypes.forEach { list -> add(buildJsonObject { put("@type", list) }) }
+                orders.forEach { (list, order) ->
+                    add(
+                        buildJsonObject {
+                            put("@type", "chatPosition")
+                            put("list", list)
+                            put("order", order.toString())
+                        }
+                    )
+                }
             }
         )
         put("last_message", messageJson(chat.messages.last()))
+    }
+
+    private fun chatOrders(chat: DemoChat): Map<JsonObject, Long> = buildMap {
+        chat.listTypes.forEach { list ->
+            put(buildJsonObject { put("@type", list) }, clock() - chat.messages.last().offsetSeconds)
+        }
+        folders.forEach { folder ->
+            val index = folder.ids.indexOf(chat.id)
+            if (index >= 0) {
+                val list = buildJsonObject {
+                    put("@type", FOLDER_LIST)
+                    put("chat_folder_id", folder.id)
+                }
+                put(list, (folder.ids.size - index).toLong())
+            }
+        }
     }
 
     private fun messageJson(message: DemoMessage): JsonObject = buildJsonObject {
@@ -248,6 +306,8 @@ internal class DemoContent(
         val messages: List<DemoMessage>
     )
 
+    private data class DemoFolder(val id: Int, val title: String, val ids: List<Long>)
+
     private data class DemoMessage(
         val id: Long,
         val chatId: Long,
@@ -277,6 +337,9 @@ internal class DemoContent(
         private const val ACCOUNT_ID_BASE = 9_000_000_000_000L
         private const val MAIN_LIST = "chatListMain"
         private const val ARCHIVE_LIST = "chatListArchive"
+        private const val FOLDER_LIST = "chatListFolder"
+        private const val WATCH_FOLDER_ID = 1
+        private const val SOCIAL_FOLDER_ID = 2
 
         private const val PHOTO_BYTES = 64_000L
         private const val VIDEO_BYTES = 120_000L

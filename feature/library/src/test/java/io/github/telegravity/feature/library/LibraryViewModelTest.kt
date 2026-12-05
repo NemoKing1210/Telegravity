@@ -72,6 +72,39 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun historyOrderingKeepsTiesRecentAndUnknownTimeAfterKnownTime() = runTest {
+        chats.chats.value = listOf(chat(5, "Documentaries"))
+        progress.recent = listOf(
+            playback(5, 1, 100_000),
+            playback(5, 2, 20_000),
+            playback(5, 3, 5_000).copy(durationMs = 0),
+            playback(5, 4, 90_000),
+            playback(5, 5, 90_000)
+        )
+        val viewModel = viewModel()
+        collect(viewModel)
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.HISTORY))
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), viewModel.state.value.visibleEntries.map { it.messageId })
+        viewModel.onAction(LibraryAction.SelectHistoryOrder(HistoryOrder.IN_PROGRESS_FIRST))
+        advanceUntilIdle()
+        assertEquals(listOf(2L, 3L, 4L, 5L, 1L), viewModel.state.value.visibleEntries.map { it.messageId })
+
+        viewModel.onAction(LibraryAction.SelectHistoryOrder(HistoryOrder.LEAST_TIME_LEFT))
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.FAVORITES))
+        viewModel.onAction(LibraryAction.SelectTab(LibraryTab.HISTORY))
+        advanceUntilIdle()
+
+        val entries = viewModel.state.value.visibleEntries
+        assertEquals(listOf(4L, 5L, 2L, 3L, 1L), entries.map { it.messageId })
+        assertEquals(10_000L, entries.first().remainingMs)
+        val unknown = entries.first { it.messageId == 3L }
+        assertNull(unknown.progressPercent)
+        assertEquals(5_000L, unknown.resumePositionMs)
+    }
+
+    @Test
     fun historyUsesTheResumeCompletionRuleAndKeepsItsOwnFilter() = runTest {
         chats.chats.value = listOf(chat(5, "Documentaries"))
         progress.recent = listOf(
@@ -309,6 +342,8 @@ private class FakeProgressRepository : PlaybackProgressRepository {
     var recent: List<PlaybackProgress> = emptyList()
 
     override fun observe(key: MediaKey): Flow<PlaybackProgress?> = flowOf(null)
+    override fun observeForChat(chatId: ChatId): Flow<List<PlaybackProgress>> =
+        flowOf(recent.filter { it.chatId == chatId })
     override fun observeRecent(limit: Int): Flow<List<PlaybackProgress>> = flowOf(recent)
     override suspend fun save(progress: PlaybackProgress) = Unit
     override suspend fun clear(accountId: AccountId) = Unit

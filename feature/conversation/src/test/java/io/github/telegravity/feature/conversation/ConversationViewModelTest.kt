@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.telegravity.core.domain.ChatRepository
 import io.github.telegravity.core.domain.MessageRepository
 import io.github.telegravity.core.domain.Outcome
+import io.github.telegravity.core.domain.PlaybackProgressRepository
 import io.github.telegravity.core.model.AccountId
 import io.github.telegravity.core.model.AppError
 import io.github.telegravity.core.model.ChatId
@@ -13,12 +14,14 @@ import io.github.telegravity.core.model.MediaKey
 import io.github.telegravity.core.model.MediaKind
 import io.github.telegravity.core.model.MessageId
 import io.github.telegravity.core.model.MessageSummary
+import io.github.telegravity.core.model.PlaybackProgress
 import io.github.telegravity.core.navigation.ConversationRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -73,7 +76,7 @@ class ConversationViewModelTest {
     @Test
     fun missingChatIdFailsWithoutRepositoryCalls() = runTest {
         val repository = FakeMessageRepository()
-        val viewModel = ConversationViewModel(SavedStateHandle(), FakeChatRepository(), repository)
+        val viewModel = ConversationViewModel(SavedStateHandle(), FakeChatRepository(), repository, FakeChatProgress())
         collect(viewModel)
         advanceUntilIdle()
 
@@ -145,7 +148,32 @@ class ConversationViewModelTest {
 
         val state = viewModel.state.value
         assertEquals(ConversationTab.MEDIA, state.tab)
-        assertEquals(listOf(MessageId(2)), state.mediaMessages.map { it.id })
+        assertEquals(listOf(MessageId(2)), state.visibleMedia.map { it.key.messageId })
+    }
+
+    @Test
+    fun audioFilterPersistsAcrossTabsAndReactsToNewHistory() = runTest {
+        val repository = FakeMessageRepository()
+        val video = messageWithMedia(2)
+        val source = messageWithMedia(3)
+        val audio = source.copy(media = source.media.map { it.copy(kind = MediaKind.AUDIO) })
+        val viewModel = viewModel(repository)
+        repository.messages.value = listOf(video)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onAction(ConversationAction.SelectTab(ConversationTab.MEDIA))
+        viewModel.onAction(ConversationAction.SelectMediaFilter(ConversationMediaFilter.AUDIO))
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.visibleMedia.isEmpty())
+
+        viewModel.onAction(ConversationAction.SelectTab(ConversationTab.PHOTOS))
+        repository.messages.value = listOf(video, audio)
+        viewModel.onAction(ConversationAction.SelectTab(ConversationTab.MEDIA))
+        advanceUntilIdle()
+
+        assertEquals(ConversationMediaFilter.AUDIO, viewModel.state.value.mediaFilter)
+        assertEquals(audio.media, viewModel.state.value.visibleMedia)
     }
 
     @Test
@@ -363,7 +391,8 @@ class ConversationViewModelTest {
     private fun viewModel(repository: FakeMessageRepository): ConversationViewModel = ConversationViewModel(
         SavedStateHandle(mapOf(ConversationRoute.CHAT_ID_ARG to 42L)),
         FakeChatRepository(),
-        repository
+        repository,
+        FakeChatProgress()
     )
 
     private fun TestScope.collect(viewModel: ConversationViewModel) {
@@ -416,6 +445,14 @@ private class FakeChatRepository : ChatRepository {
 
     override suspend fun loadMore(filter: io.github.telegravity.core.model.ChatFilter): Outcome<Boolean> =
         Outcome.Success(false)
+}
+
+private class FakeChatProgress : PlaybackProgressRepository {
+    override fun observe(key: MediaKey): Flow<PlaybackProgress?> = flowOf(null)
+    override fun observeForChat(chatId: ChatId): Flow<List<PlaybackProgress>> = flowOf(emptyList())
+    override fun observeRecent(limit: Int): Flow<List<PlaybackProgress>> = flowOf(emptyList())
+    override suspend fun save(progress: PlaybackProgress) = Unit
+    override suspend fun clear(accountId: AccountId) = Unit
 }
 
 private class FakeMessageRepository : MessageRepository {

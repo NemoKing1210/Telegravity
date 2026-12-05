@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,11 +12,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +34,27 @@ class LibraryScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun historySortSheetAppliesTheChoiceAndRestoresLauncherFocus() {
+        setContent(initial = initialState.copy(tab = LibraryTab.HISTORY))
+        leaveTouchMode()
+
+        val launcher = composeRule.onNodeWithTag("library_history_order").assertIsDisplayed()
+        launcher.performSemanticsAction(SemanticsActions.RequestFocus)
+        launcher.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        val selected = composeRule.onNodeWithTag("library_order_recent")
+        selected.assertIsFocused().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionDown)
+        }
+        composeRule.onNodeWithTag("library_order_least_time_left").assertIsFocused().performKeyInput {
+            pressKey(Key.DirectionCenter)
+        }
+
+        composeRule.onNodeWithTag("gravity_select_sheet").assertDoesNotExist()
+        launcher.assertIsFocused().assertTextContains("Least time left")
+    }
 
     @Test
     fun theSelectedTabOwnsTheEntryFocus() {
@@ -116,6 +140,62 @@ class LibraryScreenTest {
         tile.assertIsFocused()
     }
 
+    @Test
+    fun removingTheFocusedTileMovesFocusToItsNeighbor() {
+        val original = initialState.favorites.first()
+        val neighbor = original.copy(messageId = 12)
+        val state = mutableStateOf(initialState.copy(favorites = listOf(original, neighbor)))
+        composeRule.setContent {
+            GravityTheme { LibraryContent(state.value, onAction = {}, onOpenMedia = { _, _ -> }) }
+        }
+        leaveTouchMode()
+        val tile = composeRule.onNodeWithTag("library_item_11")
+        tile.performSemanticsAction(SemanticsActions.RequestFocus)
+        tile.assertIsFocused()
+
+        composeRule.runOnIdle { state.value = state.value.copy(favorites = listOf(neighbor)) }
+
+        composeRule.onNodeWithTag("library_item_12").assertIsFocused()
+
+        composeRule.runOnIdle { state.value = state.value.copy(favorites = emptyList(), favoriteTotal = 0) }
+        composeRule.onNodeWithTag("library_item_12").assertDoesNotExist()
+        composeRule.onNodeWithTag("library_tab_favorites").assertIsFocused()
+    }
+
+    @Test
+    fun returningFromTheViewerRestoresTheScrolledHistoryTile() {
+        val history = (1L..40L).map { id ->
+            LibraryEntry(chatId = 2L, messageId = id, title = "Watched clip $id", progressPercent = 40)
+        }
+        val state = initialState.copy(tab = LibraryTab.HISTORY, history = history)
+        val opened = mutableStateOf<Pair<Long, Long>?>(null)
+        composeRule.setContent {
+            GravityTheme {
+                val holder = rememberSaveableStateHolder()
+                if (opened.value == null) {
+                    holder.SaveableStateProvider("library") {
+                        LibraryContent(
+                            state,
+                            onAction = {},
+                            onOpenMedia = { chatId, messageId -> opened.value = chatId to messageId }
+                        )
+                    }
+                }
+            }
+        }
+        leaveTouchMode()
+        composeRule.onNodeWithTag("library_grid").performScrollToIndex(30)
+        val tile = composeRule.onNodeWithTag("library_item_31")
+        tile.performSemanticsAction(SemanticsActions.RequestFocus)
+        tile.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.runOnIdle {
+            assertEquals(2L to 31L, opened.value)
+            opened.value = null
+        }
+
+        tile.assertIsDisplayed().assertIsFocused()
+    }
+
     /**
      * A phone emulator starts in touch mode, where Compose does not focus nodes. A real key
      * event takes the window out of touch mode, which is the state a TV is always in.
@@ -147,6 +227,7 @@ class LibraryScreenTest {
                         state = when (action) {
                             is LibraryAction.SelectTab -> state.copy(tab = action.tab, filter = LibraryFilter.ALL)
                             is LibraryAction.SelectFilter -> state.copy(filter = action.filter)
+                            is LibraryAction.SelectHistoryOrder -> state.copy(historyOrder = action.order)
                             LibraryAction.LoadMoreFavorites -> if (delayPage) {
                                 state.copy(loadingFavorites = true)
                             } else {

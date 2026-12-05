@@ -2,11 +2,13 @@ package io.github.telegravity.core.designsystem.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
+import androidx.tv.material3.Shapes
 import androidx.tv.material3.darkColorScheme
 
 private fun gravityColorScheme(style: GravityThemeStyle, accent: GravityAccent) = darkColorScheme(
@@ -16,6 +18,8 @@ private fun gravityColorScheme(style: GravityThemeStyle, accent: GravityAccent) 
     onPrimaryContainer = GravityColors.TextPrimary,
     secondary = accent.color,
     onSecondary = style.background,
+    secondaryContainer = style.selected,
+    onSecondaryContainer = GravityColors.TextPrimary,
     background = style.background,
     onBackground = GravityColors.TextPrimary,
     surface = style.surface,
@@ -27,8 +31,18 @@ private fun gravityColorScheme(style: GravityThemeStyle, accent: GravityAccent) 
     scrim = GravityColors.Scrim
 )
 
+private val gravityTvShapes = Shapes(
+    small = GravityShapes.filter,
+    medium = GravityShapes.card,
+    large = GravityShapes.navigation
+)
+
 internal val LocalGravityInterfaceScale = staticCompositionLocalOf { 1f }
 internal val LocalGravityFocusAnimation = staticCompositionLocalOf { true }
+
+@Composable
+@ReadOnlyComposable
+fun isGravityMotionEnabled(): Boolean = LocalGravityFocusAnimation.current
 
 /** Root theme for every Telegravity screen. */
 @Composable
@@ -55,6 +69,7 @@ fun GravityTheme(
         TvMaterialTheme(
             colorScheme = colorScheme,
             typography = GravityTypography,
+            shapes = gravityTvShapes,
             content = content
         )
     }

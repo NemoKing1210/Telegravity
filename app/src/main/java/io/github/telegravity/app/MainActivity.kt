@@ -11,9 +11,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.telegravity.app.locale.GravityLocale
 import io.github.telegravity.app.navigation.TelegravityRoot
 import io.github.telegravity.core.designsystem.theme.GravityTheme
-import io.github.telegravity.core.designsystem.theme.GravityThemeStyle
-import io.github.telegravity.core.model.ThemeMode
 import io.github.telegravity.feature.settings.toGravityAccent
+import io.github.telegravity.feature.settings.toGravityThemeStyle
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -28,11 +27,7 @@ class MainActivity : ComponentActivity() {
             val appearance = currentSettings.appearance
             GravityLocale(currentSettings.language) {
                 GravityTheme(
-                    style = when (appearance.theme) {
-                        ThemeMode.DARK -> GravityThemeStyle.CINEMA
-                        ThemeMode.BLACK -> GravityThemeStyle.BLACK
-                        ThemeMode.SLATE -> GravityThemeStyle.SLATE
-                    },
+                    style = appearance.theme.toGravityThemeStyle(),
                     accent = appearance.accent.toGravityAccent(),
                     interfaceScale = appearance.scale.percent / 100f,
                     focusAnimation = appearance.focusAnimation

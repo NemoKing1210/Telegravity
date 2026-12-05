@@ -65,10 +65,15 @@ data class PlaybackProgress(
     val messageId: MessageId,
     val positionMs: Long,
     val durationMs: Long,
-    val updatedAtEpochMs: Long
+    val updatedAtEpochMs: Long,
+    val completed: Boolean = false
 ) {
     val fraction: Float
-        get() = if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+        get() = when {
+            PlaybackProgressRules.isCompleted(this) -> 1f
+            durationMs <= 0 -> 0f
+            else -> (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+        }
 }
 
 data class FavoriteKey(

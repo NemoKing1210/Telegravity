@@ -24,19 +24,19 @@ import java.util.Locale
 @Composable
 fun GravityLocale(language: AppLanguage, content: @Composable () -> Unit) {
     val tag = language.languageTag
-    if (tag == null) {
-        content()
-        return
-    }
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val localizedContext = remember(context, configuration, tag) {
-        val localized = Configuration(configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
-        LocalizedContext(context, context.createConfigurationContext(localized))
+        if (tag == null) {
+            context
+        } else {
+            val localized = Configuration(configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            LocalizedContext(context, context.createConfigurationContext(localized))
+        }
     }
     CompositionLocalProvider(
         LocalContext provides localizedContext,
-        LocalConfiguration provides localizedContext.resources.configuration,
+        LocalConfiguration provides if (tag == null) configuration else localizedContext.resources.configuration,
         content = content
     )
 }

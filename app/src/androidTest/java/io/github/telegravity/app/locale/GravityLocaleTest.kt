@@ -2,6 +2,7 @@ package io.github.telegravity.app.locale
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,6 +27,28 @@ class GravityLocaleTest {
 
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Test
+    fun switchingFromAndToSystemLanguagePreservesRememberedScreenState() {
+        val language = mutableStateOf(AppLanguage.SYSTEM)
+        val route = mutableStateOf("Appearance")
+        composeRule.setContent {
+            GravityLocale(language.value) {
+                val rememberedRoute = remember { route.value }
+                Text(rememberedRoute)
+            }
+        }
+
+        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+        composeRule.runOnIdle {
+            route.value = "Home"
+            language.value = AppLanguage.RUSSIAN
+        }
+        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+
+        composeRule.runOnIdle { language.value = AppLanguage.SYSTEM }
+        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+    }
 
     @Test
     fun switchingTheLanguageReRendersTheStrings() {

@@ -22,6 +22,7 @@ interface PlaybackEngine {
     val platformPlayer: Any?
 
     val isPlaying: Boolean
+    val ended: Boolean
     val positionMs: Long
     val durationMs: Long
     val isSeekable: Boolean

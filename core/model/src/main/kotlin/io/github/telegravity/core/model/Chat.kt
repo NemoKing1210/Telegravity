@@ -15,8 +15,13 @@ data class ChatSummary(
     val unreadCount: Int = 0,
     val lastMessageAtEpochMs: Long? = null,
     val photoFileId: Int? = null,
-    val isArchived: Boolean = false
+    val isArchived: Boolean = false,
+    val isMarkedUnread: Boolean = false
 )
+
+data class ChatFolder(val id: Long, val title: String)
+
+data class ChatFolders(val folders: List<ChatFolder> = emptyList(), val mainPosition: Int = 0)
 
 enum class ChatFilter {
     ALL,
@@ -25,7 +30,14 @@ enum class ChatFilter {
     PRIVATE,
 
     /** Archived chats; every other filter shows the main list only. */
-    ARCHIVED
+    ARCHIVED;
+
+    fun matchesKind(kind: ChatKind): Boolean = when (this) {
+        ALL, ARCHIVED -> true
+        CHANNELS -> kind == ChatKind.CHANNEL
+        GROUPS -> kind == ChatKind.GROUP
+        PRIVATE -> kind == ChatKind.PRIVATE || kind == ChatKind.SAVED_MESSAGES
+    }
 }
 
 data class ConnectionState(
