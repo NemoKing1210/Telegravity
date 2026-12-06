@@ -62,8 +62,8 @@ on Windows; the built `libs/` directory is consumed by Gradle.
    `native/tdlib/build/work/openssl`.
 3. The official `example/android/build-tdlib.sh` builds TDLib with `JSONJava` and copies
    the JNI libraries and `JsonClient.java`.
-4. `scripts/verify-tdlib-artifacts.sh` checks presence, prints SHA-256 and verifies that
-   every LOAD segment is aligned to at least 16 KB, as required by newer Android releases.
+4. `scripts/verify-tdlib-artifacts.sh` checks presence, prints SHA-256 and verifies LOAD
+   segment alignment. The minimum is 16 KiB for 64-bit ABIs and 4 KiB for `armeabi-v7a`.
 
 ## Runtime behavior
 

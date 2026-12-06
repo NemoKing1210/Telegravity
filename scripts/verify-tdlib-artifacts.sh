@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the presence, checksums and 16 KB page compatibility of built TDLib libraries.
+# Verifies the presence, checksums and ELF page alignment of built TDLib libraries.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,16 +21,26 @@ for abi in $ABIS; do
     echo "$abi  $EXPECTED_SO  ${size} bytes  sha256=$sha"
 
     if command -v readelf >/dev/null 2>&1; then
+        # Android's 16 KiB page-size requirement applies to 64-bit ABIs.
+        case "$abi" in
+            armeabi-v7a|x86) min_alignment=4096 ;;
+            *) min_alignment=16384 ;;
+        esac
         aligns="$(readelf -lW "$so" | awk '/^[[:space:]]*LOAD/{print $NF}' | sort -u)"
+        if [ -z "$aligns" ]; then
+            echo "  No LOAD segments found in $so" >&2
+            status=1
+            continue
+        fi
         for align in $aligns; do
-            if [ $((align)) -lt 16384 ]; then
-                echo "  WARNING: LOAD segment alignment $align is below 16 KB in $so" >&2
+            if [ $((align)) -lt "$min_alignment" ]; then
+                echo "  WARNING: LOAD segment alignment $align is below $min_alignment bytes in $so" >&2
                 status=1
             fi
         done
         echo "  LOAD alignments: $(echo "$aligns" | tr '\n' ' ')"
     else
-        echo "  readelf not available; 16 KB alignment not verified"
+        echo "  readelf not available; ELF alignment not verified"
     fi
 done
 

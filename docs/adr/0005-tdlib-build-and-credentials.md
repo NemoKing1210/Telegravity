@@ -22,7 +22,7 @@ the abuse implications of an embedded API hash.
   `x86_64`.
 - Build in Linux/WSL2 or CI; never patch generated bindings or mix revisions.
 - Native artifacts stay out of git; `scripts/build-tdlib-android.sh` produces them and
-  `scripts/verify-tdlib-artifacts.sh` records checksums and 16 KB alignment.
+  `scripts/verify-tdlib-artifacts.sh` records checksums and checks 16 KiB alignment on 64-bit ABIs.
 
 ### Credentials
 

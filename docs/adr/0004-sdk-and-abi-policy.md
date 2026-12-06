@@ -18,7 +18,7 @@ requirements on newer Android releases.
 - Release ABIs: `arm64-v8a` and `armeabi-v7a`. `x86_64` is built for emulator/debug use and
   included only where the distribution strategy allows.
 - No `x86` ABI.
-- Native libraries must be checked for 16 KB LOAD-segment alignment before release.
+- Check native libraries for 16 KiB LOAD-segment alignment on 64-bit ABIs before release.
 - Actual device OS version and ABI must be verified on the target stick before freezing
   support; see `docs/testing/manual-tv-checklist.md`.
 - The application declares `android.software.leanback` as not required and does not require

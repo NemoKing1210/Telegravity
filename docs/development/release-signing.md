@@ -64,13 +64,59 @@ sha256sum app/build/outputs/apk/release/app-release.apk > app-release.apk.sha256
 Check that the reported certificate fingerprint matches the keystore fingerprint from step 1
 before distributing anything.
 
-## 4. Continuous integration
+## 4. GitHub Actions
 
-CI (`.github/workflows/ci.yml`) builds only the debug APK and never receives signing
-material, so fork pull requests cannot exfiltrate it. The manually dispatched
-`release-candidate.yml` workflow builds an **unsigned** release APK, records its checksum and
-uploads it as a short-lived artifact. That artifact is a compilation check, not a
-distributable build: signing happens only on the maintainer's machine.
+The **CI** workflow uploads `telegravity-debug` after the checks pass on a pull request or a
+push to `main`. This APK uses Android's debug signing and runs in demo mode.
+
+### Configure release signing once
+
+1. In GitHub **Settings → Environments**, create the `release` environment. Allow deployments
+   from version tags (`v*`), require maintainer review, and protect the release tags with a
+   repository ruleset that restricts who can create or change them.
+2. In the `release` environment, add these secrets from the same keystore you use to sign
+   local releases:
+
+   | Secret | Value |
+   | --- | --- |
+   | `TELEGRAVITY_KEYSTORE_BASE64` | Base64-encoded keystore file |
+   | `TELEGRAVITY_KEYSTORE_PASSWORD` | Keystore password |
+   | `TELEGRAVITY_KEY_ALIAS` | Signing key alias |
+   | `TELEGRAVITY_KEY_PASSWORD` | Signing key password |
+
+   With GitHub CLI authenticated, PowerShell can send the encoded keystore without
+   printing it. Run the command from the intended repository checkout and use the local
+   path to your keystore.
+
+   ```powershell
+   $keystorePath = (Resolve-Path 'C:\path\to\telegravity-release.jks').Path
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes($keystorePath)) |
+     gh secret set TELEGRAVITY_KEYSTORE_BASE64 --env release
+   ```
+
+3. Keep the project's `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in Actions secrets. The signing
+   job accepts them from the repository or the `release` environment.
+
+### Build a signed APK from a version tag
+
+Set the Android version name and increment the version code in
+[`AndroidConfig.kt`](../../build-logic/convention/src/main/kotlin/io/github/telegravity/buildlogic/AndroidConfig.kt)
+before tagging. Once the workflow is present on the default branch and on the protected tag,
+dispatch it.
+
+```bash
+gh workflow run release-candidate.yml --ref v1.2.3
+```
+
+In a public repository, add `-f allow_public_apk=true` only if the APK may be downloaded
+with the project's embedded Telegram API credentials. Everyone with repository read access
+can download workflow artifacts. Use a private repository for builds with personal credentials.
+
+Approve the `release` environment deployment when prompted. The run builds TDLib for all
+three supported ABIs, verifies the APK signature and checks that the libraries are packaged.
+Download `telegravity-release-signed` from the run's **Artifacts** section. It contains the
+APK, a SHA-256 checksum, the SBOM and third-party notices. Publishing to GitHub Releases
+requires maintainer approval and is a separate step.
 
 ## 5. Key hygiene
 
