@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +51,7 @@ import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.R
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.LocalGravityFocusAnimation
 
@@ -148,8 +148,8 @@ private fun <T> SelectSheet(
                     .heightIn(max = maxHeight * 0.88f)
                     .testTag("gravity_select_sheet")
                     .graphicsLayer { translationY = reveal.value * size.height }
-                    .background(GravityColors.Surface, sheetShape)
-                    .border(1.dp, GravityColors.Divider, sheetShape)
+                    .background(GravityColors.Surface, GravityShapes.panel)
+                    .border(1.dp, GravityColors.Divider, GravityShapes.panel)
                     .padding(GravitySpacing.md),
                 verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs)
             ) {
@@ -241,5 +241,3 @@ private fun <T> SelectSheetOption(
         }
     }
 }
-
-private val sheetShape = RoundedCornerShape(20.dp)

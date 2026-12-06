@@ -12,10 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
@@ -29,11 +30,7 @@ import io.github.telegravity.core.designsystem.theme.GravityDimens
 import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
-/**
- * One focusable row shared by Chats and global Search, so both lists share the same geometry.
- * A real avatar is not decoded anywhere in the app yet, so the fallback is deterministic:
- * initials when the title has letters, otherwise the chat-type glyph.
- */
+/** One focusable row with an optional initials or icon avatar and trailing status. */
 @Composable
 fun GravityListRow(
     title: String,
@@ -45,31 +42,38 @@ fun GravityListRow(
     leadingLabel: String? = null,
     leadingDescription: String? = null,
     selected: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    style: GravityListRowStyle = GravityListRowStyle.DIVIDED
 ) {
+    val card = style == GravityListRowStyle.CHAT_CARD
     GravityCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         selected = selected,
         enabled = enabled,
-        background = Color.Transparent,
+        background = if (card) {
+            lerp(GravityColors.Surface, GravityColors.SurfaceElevated, 0.45f)
+        } else {
+            Color.Transparent
+        },
+        outline = if (card) lerp(GravityColors.Divider, GravityColors.Accent, 0.12f) else Color.Transparent,
         contentPadding = PaddingValues(0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = GravityDimens.rowWithSupportingLineHeight)
-                .padding(horizontal = 12.dp, vertical = GravitySpacing.sm),
+                .padding(horizontal = if (card) GravitySpacing.md else 12.dp, vertical = GravitySpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            RowAvatar(iconRes = leadingIconRes, label = leadingLabel, description = leadingDescription)
+            RowAvatar(leadingIconRes, leadingLabel, leadingDescription, card)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = if (enabled) GravityColors.TextPrimary else GravityColors.TextDisabled,
-                    maxLines = 1,
+                    maxLines = if (card) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (supportingText != null) {
@@ -83,32 +87,34 @@ fun GravityListRow(
                 }
             }
             if (trailingText != null) {
-                Text(
-                    text = trailingText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GravityColors.Accent,
-                    maxLines = 1
-                )
+                RowStatus(trailingText, card)
             }
         }
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp)
-                .height(1.dp).background(GravityColors.Divider)
-        )
+        if (!card) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp)
+                    .height(1.dp).background(GravityColors.Divider)
+            )
+        }
     }
 }
 
 @Composable
-private fun RowAvatar(@DrawableRes iconRes: Int?, label: String?, description: String?) {
+private fun RowAvatar(@DrawableRes iconRes: Int?, label: String?, description: String?, card: Boolean) {
     if (iconRes == null && label == null) {
         return
     }
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .background(GravityColors.SelectedSurface, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
+    val surface = GravityColors.SelectedSurface
+    val avatar = Modifier.size(40.dp)
+    val background = if (card) {
+        avatar.background(
+            Brush.verticalGradient(listOf(lerp(surface, GravityColors.Accent, 0.18f), surface)),
+            GravityShapes.compact
+        )
+    } else {
+        avatar.background(surface, GravityShapes.pill)
+    }
+    Box(modifier = background, contentAlignment = Alignment.Center) {
         if (label != null) {
             Text(
                 text = label,
@@ -125,6 +131,25 @@ private fun RowAvatar(@DrawableRes iconRes: Int?, label: String?, description: S
             )
         }
     }
+}
+
+@Composable
+private fun RowStatus(text: String, card: Boolean) {
+    val modifier = if (card) {
+        Modifier.widthIn(max = 144.dp)
+            .background(GravityColors.SelectedSurface, GravityShapes.pill)
+            .padding(horizontal = GravitySpacing.sm, vertical = GravitySpacing.xs)
+    } else {
+        Modifier
+    }
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelLarge,
+        color = GravityColors.Accent,
+        maxLines = if (card) 2 else 1,
+        overflow = if (card) TextOverflow.Ellipsis else TextOverflow.Clip
+    )
 }
 
 /** Deterministic initials used when no avatar image is available: at most two letters. */
@@ -162,7 +187,7 @@ fun GravityChip(
         modifier = modifier,
         selected = selected,
         enabled = enabled,
-        shape = GravityShapes.card,
+        shape = GravityShapes.compact,
         background = if (outlined) GravityColors.Surface.copy(alpha = 0.55f) else Color.Transparent,
         outline = if (outlined) lerp(GravityColors.Divider, GravityColors.Accent, 0.10f) else Color.Transparent,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = GravitySpacing.xs)

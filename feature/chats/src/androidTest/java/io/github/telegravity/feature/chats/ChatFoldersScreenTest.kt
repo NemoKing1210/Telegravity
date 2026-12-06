@@ -2,9 +2,11 @@ package io.github.telegravity.feature.chats
 
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,9 +22,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.telegravity.core.designsystem.theme.GravityTheme
 import io.github.telegravity.core.model.ChatFilter
@@ -40,6 +45,32 @@ import org.junit.Test
 class ChatFoldersScreenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun chatCardsLeaveRoomForLongTitlesAndSeparateAdjacentTargets() {
+        val first = ChatSummary(ChatId(5), "Documentaries and archival recordings", ChatKind.CHANNEL, unreadCount = 2)
+        val second = ChatSummary(ChatId(6), "News", ChatKind.GROUP)
+        composeRule.setContent {
+            GravityTheme {
+                ChatsContent(
+                    state = ChatsUiState(loading = false, chats = listOf(first, second)),
+                    onAction = {},
+                    onOpenChat = {},
+                    modifier = Modifier.width(400.dp)
+                )
+            }
+        }
+
+        val titleLayout = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(first.title, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(titleLayout) }
+        assertEquals(2, titleLayout.single().lineCount)
+        assertTrue(!titleLayout.single().hasVisualOverflow)
+
+        val firstCard = composeRule.onNodeWithTag("chat_5").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val secondCard = composeRule.onNodeWithTag("chat_6").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(secondCard.top > firstCard.bottom)
+    }
 
     @Test
     fun dpadSelectsAFolderAndMovesDownToItsChannel() {

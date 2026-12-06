@@ -231,8 +231,8 @@ private fun WelcomeLeading(state: OnboardingUiState, onAction: (OnboardingAction
 
 @Composable
 internal fun Modifier.onboardingPanel(): Modifier = this
-    .background(GravityColors.Surface, GravityShapes.navigation)
-    .border(1.dp, GravityColors.Divider, GravityShapes.navigation)
+    .background(GravityColors.Surface, GravityShapes.card)
+    .border(1.dp, GravityColors.Divider, GravityShapes.card)
 
 /** A labeled welcome action: an icon that stays decorative beside text the remote can read. */
 @Composable
@@ -258,7 +258,7 @@ internal fun ActionCard(
         ) {
             Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 if (emphasized) {
-                    Box(Modifier.size(32.dp).background(GravityColors.Accent, GravityShapes.filter))
+                    Box(Modifier.size(32.dp).background(GravityColors.Accent, GravityShapes.compact))
                 }
                 Icon(
                     painter = painterResource(iconRes),

@@ -43,7 +43,7 @@ fun GravitySwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) ->
     GravityFocusSurface(
         focused = focused,
         pressed = pressed,
-        shape = GravityShapes.card,
+        shape = GravityShapes.compact,
         background = if (checked) GravityColors.SelectedSurface else GravityColors.Surface,
         outline = lerp(GravityColors.Divider, GravityColors.Accent, 0.12f),
         modifier = modifier

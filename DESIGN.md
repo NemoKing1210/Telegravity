@@ -121,9 +121,10 @@ available in the typeface.
 | Action label | 14 / 18 sp, medium | Tabs, filters and buttons |
 | Metadata | 13–14 / 18 sp | Duration, date, progress and attribution |
 
-Use spacing steps of 4, 8, 12, 16, 24 and 32 dp. Keep shapes modest. Use square edges for
-rail and header, 6 dp for compact controls, 10 dp for media previews and 12–16 dp for popups
-and dialogs. Keep circular shapes for avatars and the primary play or pause action.
+Use spacing steps of 4, 8, 12, 16, 24 and 32 dp. Use square edges where the rail and header
+meet the shell. Use the shared 8 dp shape for compact controls and inset artwork, 16 dp for
+cards and standard actions, and 20 dp for dialogs, choice sheets and viewer overlays.
+Use fully rounded shapes for badges, round avatars and the primary play or pause action.
 
 Use one coherent vector icon family, approximately 18–22 dp for small controls and 24 dp
 for media controls. Pair icons with labels for destinations, tabs and uncommon commands.
@@ -162,6 +163,7 @@ navigation while it slides away.
 | Filter | Rounded outline and quiet fill while inactive, accent tone when applied. Keep the control width stable when selected. |
 | Switch | Label and a trailing thumb that changes position and tone. Expose the checked state and make the whole control one target. OK changes the value and keeps focus. |
 | Data row | Leading icon or initials, title, optional metadata, trailing status. The whole row is one target. Align dividers and trailing content across the list. |
+| Chat card | Rounded tonal surface with an avatar at the leading edge and one focus target. Allow two title lines and put unread status in a trailing pill. Separate cards with a small gap. |
 | Pagination | Outlined action with a leading icon, status during loading and retry feedback where available. Keep the focus target stable while the request runs. |
 | Media tile | Preview over a bounded caption with stable geometry. Use 16:9 for general media and 4:3 for the dedicated photo grid. Use the same frame throughout a section. |
 | Primary action | Filled or emphasized within its group. Text names the verb. Use a secondary flat or outlined action for the next most useful choice. |
@@ -183,7 +185,7 @@ space on neighboring tiles. Keep the title and supporting line on the browsing c
 
 Put **Continue Watching** first when there is progress, then recent media, then selected
 channels. Use stable ordering and compact headings. Give resume cards visible progress and
-keep channel entries in a simple list or aligned rows. Omit empty sections. When the entire
+keep channel cards in aligned rows. Omit empty sections. When the entire
 page is empty, explain how to get started and offer Browse chats as the primary action.
 
 In a multi-column layout, give the first media item a full-width card with the title and
@@ -196,7 +198,7 @@ standard media tile in a single-column layout and keep the same item key at eith
 Place the chat title and search in the header. Present account-provided folders in account
 order. Put chat-type and unread filters below the folder strip, and keep the result list
 directly below. Show Archive as an explicit destination. Align avatar, title, metadata and
-trailing unread count across the list. Put pagination after the final row in the same column.
+trailing unread count across the cards. Put pagination after the final card in the same column.
 Down from a filter enters results before reaching pagination.
 When the active filters yield no results, show a reset action in the empty panel. Keep the
 selected folder or Archive, and return focus to that selection or the default filter.
@@ -228,7 +230,7 @@ the originating tile and scroll position on return from a viewer. An empty tab o
 next relevant destination.
 
 Global Search starts with the query field focused. Keep the editable query visible, give
-Clear its own focus target, and show results as rows below a compact results heading.
+Clear its own focus target, and show results as chat cards below a compact results heading.
 Rank exact and prefix matches before title fragments and matches across several query words.
 Distinguish the idle hint, short query, loading, no results and a
 failed request. Reset the result selection when a new query supersedes it and preserve the

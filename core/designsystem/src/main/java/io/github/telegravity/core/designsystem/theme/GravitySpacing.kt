@@ -34,7 +34,6 @@ object GravityDimens {
 
     /** Wide enough to read on a TV at three metres and still fit inside a 48 dp target. */
     val focusBorder: Dp = 3.dp
-    val cardCorner: Dp = 10.dp
     val cardGutter: Dp = 12.dp
     val minFocusableTarget: Dp = 48.dp
     val rowHeight: Dp = 56.dp

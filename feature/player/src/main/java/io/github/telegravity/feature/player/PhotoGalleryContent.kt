@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +52,7 @@ import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.currentGravityMetrics
 import io.github.telegravity.core.designsystem.theme.isGravityMotionEnabled
@@ -239,12 +239,11 @@ internal fun PlayerUiState.forGallery(position: PhotoGalleryPosition?): PlayerUi
 
 @Composable
 private fun GalleryIndicator(label: String, showShortcut: Boolean, modifier: Modifier) {
-    val shape = RoundedCornerShape(GravitySpacing.sm)
     Row(
         modifier = modifier
             .testTag("photo_gallery_position")
-            .background(GravityColors.Scrim, shape)
-            .border(1.dp, GravityColors.Divider, shape)
+            .background(GravityColors.Scrim, GravityShapes.compact)
+            .border(1.dp, GravityColors.Divider, GravityShapes.compact)
             .padding(horizontal = GravitySpacing.md, vertical = GravitySpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm),
         verticalAlignment = Alignment.CenterVertically

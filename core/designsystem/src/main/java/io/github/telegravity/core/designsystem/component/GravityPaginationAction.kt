@@ -41,7 +41,7 @@ fun GravityPaginationAction(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(32.dp).background(GravityColors.SelectedSurface, GravityShapes.filter),
+                modifier = Modifier.size(32.dp).background(GravityColors.SelectedSurface, GravityShapes.compact),
                 contentAlignment = Alignment.Center
             ) {
                 if (loading && isGravityMotionEnabled()) {

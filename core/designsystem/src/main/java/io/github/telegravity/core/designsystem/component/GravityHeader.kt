@@ -154,9 +154,9 @@ private fun PageTitle(
                             GravityColors.SelectedSurface
                         )
                     ),
-                    GravityShapes.card
+                    GravityShapes.compact
                 )
-                .border(1.dp, lerp(GravityColors.Divider, GravityColors.Accent, 0.3f), GravityShapes.card),
+                .border(1.dp, lerp(GravityColors.Divider, GravityColors.Accent, 0.3f), GravityShapes.compact),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -217,7 +217,6 @@ fun GravityHeaderAction(
         onClick = onClick,
         modifier = modifier,
         selected = selected,
-        shape = GravityShapes.navigation,
         background = lerp(GravityColors.Surface, GravityColors.SurfaceElevated, 0.5f),
         outline = lerp(GravityColors.Divider, GravityColors.Accent, 0.15f),
         contentPadding = PaddingValues(horizontal = GravitySpacing.md)

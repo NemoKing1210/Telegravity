@@ -20,7 +20,7 @@ import io.github.telegravity.core.designsystem.theme.GravityThemeStyle
 @Composable
 fun GravityThemePreview(style: GravityThemeStyle, modifier: Modifier = Modifier) {
     val accent = GravityColors.Accent
-    val shape = GravityShapes.filter
+    val shape = GravityShapes.compact
     Canvas(
         modifier
             .aspectRatio(16f / 9f)

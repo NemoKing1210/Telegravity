@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityBrowseGrid
 import io.github.telegravity.core.designsystem.component.GravityListRow
+import io.github.telegravity.core.designsystem.component.GravityListRowStyle
 import io.github.telegravity.core.designsystem.component.GravityMediaTile
 import io.github.telegravity.core.designsystem.component.GravitySectionHeading
 import io.github.telegravity.core.designsystem.component.gravityItemMotion
@@ -174,14 +175,15 @@ private fun MediaKind.iconRes(): Int = when (this) {
 private fun ChannelCard(chat: ChatSummary, modifier: Modifier, onOpenChannel: (ChatId) -> Unit) {
     GravityListRow(
         title = chat.title,
-        supportingText = if (chat.unreadCount > 0) {
+        trailingText = if (chat.unreadCount > 0) {
             pluralStringResource(R.plurals.home_unread, chat.unreadCount, chat.unreadCount)
         } else {
             null
         },
         leadingIconRes = DsR.drawable.gravity_ic_channel,
         onClick = { onOpenChannel(chat.id) },
-        modifier = modifier.testTag("home_channel_${chat.id.value}")
+        modifier = modifier.testTag("home_channel_${chat.id.value}"),
+        style = GravityListRowStyle.CHAT_CARD
     )
 }
 

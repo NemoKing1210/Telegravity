@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +40,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.theme.GravityColors
 import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import kotlin.math.roundToLong
 
@@ -164,7 +164,7 @@ private fun TimelineTrack(
                     Modifier.testTag("player_timeline_unavailable")
                 }
             )
-            .border(GravityDimens.focusBorder, borderColor, RoundedCornerShape(GravitySpacing.sm))
+            .border(GravityDimens.focusBorder, borderColor, GravityShapes.compact)
             .padding(horizontal = GravitySpacing.sm),
         contentAlignment = Alignment.CenterStart
     ) {

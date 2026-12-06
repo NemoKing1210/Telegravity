@@ -160,9 +160,9 @@ private fun RailBrand(demoMode: Boolean) {
                 Brush.verticalGradient(
                     listOf(lerp(GravityColors.SurfaceElevated, accent, 0.14f), GravityColors.Surface)
                 ),
-                GravityShapes.card
+                GravityShapes.compact
             )
-            .border(1.dp, lerp(GravityColors.Divider, accent, 0.25f), GravityShapes.card),
+            .border(1.dp, lerp(GravityColors.Divider, accent, 0.25f), GravityShapes.compact),
         contentAlignment = Alignment.Center
     ) {
         Icon(

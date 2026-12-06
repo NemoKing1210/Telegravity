@@ -161,7 +161,7 @@ private fun MediaPreview(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
-            .clip(GravityShapes.filter)
+            .clip(GravityShapes.compact)
             .background(GravityColors.SurfaceElevated)
     ) {
         if (iconRes != null) {
@@ -191,7 +191,7 @@ private fun MediaPreview(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(GravitySpacing.xs)
-                    .background(GravityColors.Scrim, GravityShapes.filter)
+                    .background(GravityColors.Scrim, GravityShapes.compact)
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             )
         }

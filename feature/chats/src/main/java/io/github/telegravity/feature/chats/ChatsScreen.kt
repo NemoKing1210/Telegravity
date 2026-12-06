@@ -42,6 +42,7 @@ import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityHeaderAction
 import io.github.telegravity.core.designsystem.component.GravityListRow
+import io.github.telegravity.core.designsystem.component.GravityListRowStyle
 import io.github.telegravity.core.designsystem.component.GravityPageBody
 import io.github.telegravity.core.designsystem.component.GravityPageHeader
 import io.github.telegravity.core.designsystem.component.GravityPaginationAction
@@ -186,7 +187,7 @@ private fun ChatsHeader(searchFocus: FocusRequester, onRefresh: () -> Unit, onSe
 }
 
 /**
- * Rows keep the same geometry as global Search. The whole row opens the chat, so there is one
+ * Cards keep the same geometry as global Search. The whole card opens the chat, so there is one
  * focusable target per chat and the unread count never traps focus on its own.
  */
 @Composable
@@ -222,6 +223,7 @@ private fun ChatList(
         modifier = Modifier
             .fillMaxSize()
             .testTag("chats_list"),
+        verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs),
         contentPadding = PaddingValues(bottom = GravitySpacing.lg)
     ) {
         if (!state.hasChats) {
@@ -258,7 +260,8 @@ private fun ChatRow(chat: ChatSummary, onClick: () -> Unit, modifier: Modifier =
             else -> null
         },
         leadingIconRes = if (initials.isEmpty()) chat.kind.iconRes() else null,
-        leadingLabel = initials.takeIf { it.isNotEmpty() }
+        leadingLabel = initials.takeIf { it.isNotEmpty() },
+        style = GravityListRowStyle.CHAT_CARD
     )
 }
 

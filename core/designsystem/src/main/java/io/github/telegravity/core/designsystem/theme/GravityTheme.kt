@@ -32,9 +32,9 @@ private fun gravityColorScheme(style: GravityThemeStyle, accent: GravityAccent) 
 )
 
 private val gravityTvShapes = Shapes(
-    small = GravityShapes.filter,
+    small = GravityShapes.compact,
     medium = GravityShapes.card,
-    large = GravityShapes.navigation
+    large = GravityShapes.panel
 )
 
 internal val LocalGravityInterfaceScale = staticCompositionLocalOf { 1f }

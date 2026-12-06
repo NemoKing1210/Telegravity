@@ -41,6 +41,7 @@ import io.github.telegravity.core.designsystem.R as DsR
 import io.github.telegravity.core.designsystem.component.GravityFocusMemory
 import io.github.telegravity.core.designsystem.component.GravityHeaderAction
 import io.github.telegravity.core.designsystem.component.GravityListRow
+import io.github.telegravity.core.designsystem.component.GravityListRowStyle
 import io.github.telegravity.core.designsystem.component.GravityPageBody
 import io.github.telegravity.core.designsystem.component.GravityPageHeader
 import io.github.telegravity.core.designsystem.component.GravitySearchBar
@@ -160,7 +161,7 @@ private fun SearchField(
 }
 
 /**
- * Results use the same row geometry as Chats, so a title, its type and the trailing unread count
+ * Results use the same card geometry as Chats, so a title, its type and the trailing unread count
  * read the same way in both places. Stale rows never render while a query is pending.
  */
 @Composable
@@ -190,6 +191,7 @@ private fun Results(state: SearchUiState, onOpenChat: (ChatId) -> Unit, focusMem
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("search_results"),
+            verticalArrangement = Arrangement.spacedBy(GravitySpacing.xs),
             contentPadding = PaddingValues(bottom = GravitySpacing.lg)
         ) {
             itemsIndexed(items = state.results, key = { _, chat -> chat.id.value.toString() }) { index, chat ->
@@ -220,7 +222,8 @@ private fun ResultRow(chat: ChatSummary, onClick: () -> Unit, modifier: Modifier
             null
         },
         leadingIconRes = if (initials.isEmpty()) chat.kind.iconRes() else null,
-        leadingLabel = initials.takeIf { it.isNotEmpty() }
+        leadingLabel = initials.takeIf { it.isNotEmpty() },
+        style = GravityListRowStyle.CHAT_CARD
     )
 }
 
@@ -247,7 +250,7 @@ private fun Hint(text: String, tag: String, @DrawableRes iconRes: Int = DsR.draw
         horizontalArrangement = Arrangement.spacedBy(GravitySpacing.sm)
     ) {
         Box(
-            modifier = Modifier.size(36.dp).background(GravityColors.SelectedSurface, GravityShapes.filter),
+            modifier = Modifier.size(36.dp).background(GravityColors.SelectedSurface, GravityShapes.compact),
             contentAlignment = Alignment.Center
         ) {
             Icon(

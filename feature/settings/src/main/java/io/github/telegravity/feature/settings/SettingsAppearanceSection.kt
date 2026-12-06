@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -25,6 +24,7 @@ import io.github.telegravity.core.designsystem.component.GravitySelectOption
 import io.github.telegravity.core.designsystem.component.GravityThemePreview
 import io.github.telegravity.core.designsystem.theme.GravityAccent
 import io.github.telegravity.core.designsystem.theme.GravityColors
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 import io.github.telegravity.core.designsystem.theme.GravityThemeStyle
 import io.github.telegravity.core.model.AccentColor
@@ -126,8 +126,8 @@ internal fun AppearanceSection(
 private fun AccentSwatch(accent: AccentColor) {
     Box(
         Modifier.size(20.dp)
-            .background(accent.toGravityAccent().color, CircleShape)
-            .border(1.dp, GravityColors.TextSecondary, CircleShape)
+            .background(accent.toGravityAccent().color, GravityShapes.pill)
+            .border(1.dp, GravityColors.TextSecondary, GravityShapes.pill)
     )
 }
 

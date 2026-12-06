@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,7 +22,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.theme.GravityColors
-import io.github.telegravity.core.designsystem.theme.GravityDimens
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
 /**
@@ -55,7 +54,7 @@ fun GravityConfirmDialog(
         Column(
             modifier = modifier
                 .width(640.dp)
-                .background(GravityColors.Surface, RoundedCornerShape(GravityDimens.cardCorner))
+                .background(GravityColors.Surface, GravityShapes.panel)
                 .padding(GravitySpacing.lg),
             verticalArrangement = Arrangement.spacedBy(GravitySpacing.md)
         ) {

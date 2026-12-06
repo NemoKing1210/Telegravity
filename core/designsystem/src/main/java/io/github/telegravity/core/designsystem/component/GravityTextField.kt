@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.telegravity.core.designsystem.theme.GravityColors
+import io.github.telegravity.core.designsystem.theme.GravityShapes
 import io.github.telegravity.core.designsystem.theme.GravitySpacing
 
 /**
@@ -67,7 +67,7 @@ fun GravityTextField(
             focused = focused && enabled,
             pressed = pressed && enabled,
             background = GravityColors.SurfaceElevated,
-            shape = RoundedCornerShape(GravitySpacing.sm),
+            shape = GravityShapes.compact,
             modifier = Modifier.fillMaxWidth()
         ) {
             BasicTextField(

@@ -45,9 +45,9 @@ fun Modifier.gravityTabStripSurface(): Modifier = this
         Brush.verticalGradient(
             listOf(GravityColors.Surface, lerp(GravityColors.Surface, GravityColors.Background, 0.4f))
         ),
-        GravityShapes.navigation
+        GravityShapes.card
     )
-    .border(1.dp, GravityColors.Divider, GravityShapes.navigation)
+    .border(1.dp, GravityColors.Divider, GravityShapes.card)
     .selectableGroup()
 
 @Composable
@@ -63,7 +63,7 @@ fun GravityTab(
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Tab },
         selected = selected,
-        shape = GravityShapes.card,
+        shape = GravityShapes.compact,
         background = Color.Transparent,
         contentPadding = PaddingValues(0.dp)
     ) {
